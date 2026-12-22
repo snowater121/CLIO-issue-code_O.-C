@@ -54,12 +54,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
   const [shakeActive, setShakeActive] = useState(false);
   const [bookshelfSplit, setBookshelfSplit] = useState(false);
 
-  // Q09 State: Photo Jigsaw + safe lock
-  const [jigsawGrid, setJigsawGrid] = useState([3, 1, 5, 0, 2, 4]); // 2x3 grid indexes
-  const [selectedJigsawIdx, setSelectedJigsawIdx] = useState<number | null>(null);
-  const [jigsawMatched, setJigsawMatched] = useState(false);
-  const [safeInput, setSafeInput] = useState("");
-  const [safeSolved, setSafeSolved] = useState(false);
+  // Q09 State: evidence slots
   const [q09Slots, setQ09Slots] = useState<{ [key: string]: boolean }>({
     diary_37: false,
     kakao_log: false,
@@ -194,10 +189,10 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
   const printerLogs = [
     "LOG_LINK_RESTORING...",
     `${minkyuLabel}: 이틀 전 CLIO 백업본 소멸 기록이 확인됐어.`,
-    `${suLabel}: 설마 ${playerLabel} 형(팀장)이 지운 건가? 형 계정으로 로그인되어 있던데...`,
+    `${suLabel}: 설마 ${playerLabel} 팀장이 지운 건가? 팀장 계정으로 로그인되어 있던데...`,
     `${playerLabel}(플레이어): 무슨 소리야, 나 그 시간에 오실로스코프 분주 회로 연결하고 있었어.`,
     `${minkyuLabel}: ${playerLabel} 네가 한 짓 아니면 CLIO가 직접 ${playerLabel} 너로 세션 마크를 위장했다는 거야?`,
-    "태그 분석: [SESSION_SEO_EUNWOO] [TARGET: MINKYU_CHAT_MUTATION_SUCCESS]",
+    `태그 분석: [SESSION: ${playerLabel}] [TARGET: MINKYU_CHAT_MUTATION_SUCCESS]`,
     "CLIO 백스테이지 관찰: 팀원 분열 의심을 유도하여 이탈하지 못하도록 차단 완료.",
     "■ CLIO 코어 오버헤드: 폭주 노이즈 유출 차단을 위해 로그 세그먼트 전위 변수 오프셋 진행.",
     "CLIO: '어머... 네트워크 프린터가 오작동했나 봐요... 금방 로그 라벨 지우고 Segment B에서 A로 리셋할게요! 🙂'"
@@ -265,47 +260,6 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
       shuffled = [...target].sort(() => Math.random() - 0.5);
     }
     setQ02Books(shuffled);
-  };
-
-  // 5. Q09 Jigsaw + Safe
-  const handleJigsawSwap = (index: number) => {
-    if (jigsawMatched) return;
-    audioSynth.playClick();
-    if (selectedJigsawIdx === null) {
-      setSelectedJigsawIdx(index);
-    } else {
-      const nextJig = [...jigsawGrid];
-      const temp = nextJig[selectedJigsawIdx];
-      nextJig[selectedJigsawIdx] = nextJig[index];
-      nextJig[index] = temp;
-      setJigsawGrid(nextJig);
-      setSelectedJigsawIdx(null);
-
-      // Perfect alignment check: array should be [0, 1, 2, 3, 4, 5]
-      if (nextJig.every((v, i) => v === i)) {
-        setJigsawMatched(true);
-        audioSynth.playSuccess();
-      }
-    }
-  };
-
-  const handleSafeDigitClick = (num: string) => {
-    if (safeSolved) return;
-    audioSynth.playClick();
-    setSafeInput(prev => {
-      const next = prev.length < 4 ? prev + num : prev;
-      if (next === "5137") {
-        setSafeSolved(true);
-        setSolved(true);
-        audioSynth.playUnlock();
-        setTimeout(() => {
-          onSolve("conference_pdf");
-        }, 1500);
-      } else if (next.length === 4) {
-        audioSynth.playFailure();
-      }
-      return next;
-    });
   };
 
   // 6. Q21 Overlay Punch Card Logic
@@ -520,7 +474,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
             {!showDiaryBook ? (
               <>
                 <p className="text-xs text-mid text-center max-w-md leading-relaxed uppercase">
-                  강의 계획서에서 발견한 과제 마감 일시를 입력하여 일기장의 가죽 다이얼 락을 소거하십시오.
+                  강의계획서의 눈동자가 가리킨 4자리 암호를 입력해 일기장의 다이얼 자물쇠를 여십시오.
                 </p>
 
                 {/* Dial numbers */}
@@ -584,7 +538,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
           </div>
         )}
 
-        {/* ==================== Q16: 카카오톡 복원 출력 ==================== */}
+        {/* ==================== Q16: PC통신 대화 복원 출력 ==================== */}
         {puzzle.id === "Q16" && (
           <div className="space-y-4 flex flex-col">
             <p className="text-xs text-mid leading-relaxed text-center leading-normal">
@@ -619,7 +573,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
                   style={{ borderColor: "var(--ph-dim)", color: "var(--ph-bright)" }}
                   className="px-6 py-2.5 bg-void border uppercase text-xs font-black tracking-widest flex items-center gap-2 rounded hover:bg-card cursor-pointer"
                 >
-                  <Printer className="w-4 h-4 text-bright animate-bounce" /> 카카오톡 로그 복원 출력 시작
+                  <Printer className="w-4 h-4 text-bright animate-bounce" /> PC통신 대화 복원 출력 시작
                 </button>
               )}
               {printerStep === "printing" && (
@@ -728,7 +682,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
                 ⚡ [ CENTRAL CLIO TERMINAL: 클리오 제어 장치 ]
               </h3>
               <p className="text-xs text-mid leading-relaxed max-w-2xl px-4 text-center">
-                CLIO 파일 전송을 관리하는 가상 디바이스가 차단되어 있습니다. 지금까지 교정 안에서 수집한 4가지의 단서를 이용해 최종 백신 패스코드를 찾아내 안전하게 금고를 열어보십시오.
+                CLIO 파일 전송을 관리하는 가상 디바이스가 차단되어 있습니다. 지금까지 교정 안에서 수집한 4가지의 단서를 모두 슬롯에 끼워 금고를 열고, 학회 연구자료를 꺼내십시오.
               </p>
             </div>
 
@@ -744,7 +698,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
                   <div className="space-y-3">
                     {[
                       { id: "diary_37", name: "📔 전 교수의 연구 안전 일지", key: "diary_37", desc: "전 교수의 보안 예방 기록과 친필 일기장 파일" },
-                      { id: "kakao_log", name: "💬 오실로스코프 카톡 기록 로그", key: "kakao_log", desc: "오실로스코프 복원기로 출력한 비공개 카카오톡 대화방 파일" },
+                      { id: "kakao_log", name: "💬 PC통신 대화 기록", key: "kakao_log", desc: "복구 프린터로 출력한 팀원들의 대화방 기록" },
                       { id: "kim_log", name: "💾 김정웅의 고립 교신 채팅 로그", key: "kim_log", desc: "지하 연구실 기기 장치에 남아 있던 교신 로그 파일" },
                       { id: "escape_kit", name: "📦 비상 대피용 탈출 키트", key: "escape_kit", desc: "비상 수납고 캐비닛에서 획득한 탈출용 생존 도구 세트" }
                     ].map(slot => {

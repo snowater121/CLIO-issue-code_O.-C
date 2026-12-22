@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { EndingId } from "./constants";
+
 export interface Scenario {
   id: string;
   title: string;
@@ -62,6 +64,7 @@ export interface GameState {
     kimSuDialogueDone: boolean;
     killSwitchUsed: boolean;
   };
+  ending: EndingId | null;
   timeRemaining: number;
   activeInterrupt: ClioInterrupt | null;
   firedInterrupts: string[];

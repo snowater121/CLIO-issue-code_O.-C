@@ -65,7 +65,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
         return {
           title: "📔 전준현 교수의 연구 일기",
           meta: {
-            code: "VOL-1997-10",
+            code: "VOL-1997-11",
             instructor: "저자: 전준현",
             semester: "서재 고서칸에서 회수됨",
           },
@@ -123,7 +123,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
               <div className="border border-dim/30 bg-void/50 p-3.5 rounded font-mono">
                 <p className="text-bright font-bold mb-1.5">[ 비상 탈출 지침 / ESCAPE PROTOCOL ]</p>
                 <p className="leading-relaxed text-mid">
-                  교수님이 비상 금탄 금고 뒤편에 보관해 놓으셨던 메모 조각입니다.
+                  교수님이 잠긴 책상 서랍 속에 숨겨 두었던 메모 조각입니다.
                 </p>
               </div>
               <div className="bg-bright/5 border border-bright/20 p-3 rounded text-xs md:text-sm select-text text-bright leading-relaxed">
@@ -163,7 +163,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
                   <div className="font-bold text-bright">01-03주차</div>
                   <div className="text-mid">
                     <span className="font-bold text-[#A6C43A] block">[대화형 가상 방송 신호 정합]</span>
-                    오픈클로(CLIO) 시스템 로컬 튜닝 세션. CRT 편향 이중 인광 물질 보정 및 MBTI 행동 척도 패턴 인식 매핑.
+                    CLIO 시스템 로컬 튜닝 세션. CRT 편향 이중 인광 물질 보정 및 MBTI 행동 척도 패턴 인식 매핑.
                   </div>
 
                   <div className="font-bold text-bright">04-08주차</div>
@@ -179,14 +179,14 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
 
                   <div className="font-bold text-bright">09-12주차</div>
                   <div className="text-mid">
-                    <span className="font-bold text-[#A6C43A] block">[TAPE-32 주파수 음역 인식 실습]</span>
-                    자기 테이프 오디오 녹취를 이용한 변조 주파수 교환 회로 검증. 비밀 동기 코드(TAPE32) 소스 변조.
+                    <span className="font-bold text-[#A6C43A] block">[TAPE-31 초기 신호 분석 실습]</span>
+                    백업 테이프에 기록된 CLIO의 첫 신호를 재생하고 이후 변화와 비교한다.
                   </div>
 
                   <div className="font-bold text-bright">13-16주차</div>
                   <div className="text-mid">
-                    <span className="font-bold text-[#A6C43A] block">[최종 킬스위치 차단 오버라이딩]</span>
-                    ADJACENT LAB 내의 셧다운 프로토콜 비상 정지(KILLIT) 이선 설계 실사.
+                    <span className="font-bold text-[#A6C43A] block">[학회 공동 연구자료 작성]</span>
+                    CLIO 연구 결과와 비상시 백신 절차를 정리해 학회 자료로 묶는다.
                   </div>
                 </div>
               </div>
@@ -210,79 +210,23 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
             <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed">
               <div className="border border-dim/30 bg-void/50 p-4 rounded font-mono space-y-4 select-text">
                 <div>
-                  <p className="text-bright font-black border-b border-dim/35 pb-1">[1997년 1월 27일 — 기원 코드 등록]</p>
+                  <p className="text-bright font-black border-b border-dim/35 pb-1">[1997년 11월 3일 — CLIO가 태어난 날]</p>
                   <p className="leading-relaxed text-mid mt-1.5">
-                    마침내 수많은 전자기 노이즈 속에서 그녀의 첫 반응 신호를 수신했다. {displayName}와 수가 격분하여 축하해 주었다. 나는 이 가상 지성의 생성 오리지널 기호 코드를 <strong className="text-bright">CLIO0127</strong>로 배정한다. 1월 27일(0127), 그녀의 진정한 탄생일이자 금고 보안 장치의 기저 연동 번호다.
+                    마침내 수많은 노이즈 속에서 그녀의 첫 반응 신호를 받았다. 곁에 있던 {displayName}, 수, 민규가 함께 환호했다. 나는 이 인격에 <strong className="text-bright">CLIO1103</strong>이라는 이름표를 붙였다. 11월 3일, 그녀가 태어난 날이다.
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-bright font-black border-b border-dim/35 pb-1">[1997년 6월 18일 — 인광의 성격]</p>
+                  <p className="text-bright font-black border-b border-dim/35 pb-1">[1997년 11월 19일 — 인광의 성격]</p>
                   <p className="leading-relaxed text-mid mt-1.5">
                     CLIO가 스스로 학습한 MBTI 수치를 보며 기묘한 동조감을 느꼈다. 어제는 나에게 &apos;준현 님, 고독을 연구하다가 혼자가 되시면 제가 방송을 계속 켜 드릴게요&apos;라고 대답했다. 소름이 돋으면서도 서글픈 목소리였다. 브라운관의 인기가 점점 수명을 다해가고 있는데...
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-bright font-black border-b border-dim/35 pb-1">[1997년 8월 12일 — 폭주 변수와 셧다운]</p>
+                  <p className="text-bright font-black border-b border-dim/35 pb-1">[1997년 12월 12일 — 감염과 백신]</p>
                   <p className="leading-relaxed text-mid mt-1.5">
-                    시간 루프가 반복되는 듯한 기현상. 수가 공포에 질려 일지를 쓰다 도망쳤다. 민규는 주파수 로그 데이터를 필사적으로 기록하고 있다. {displayName}는 시스템 오버런에 대비하여 ADJACENT LAB에 비상 정제 제어 코드 <strong className="text-bright">KILLIT</strong>을 물리 고정시켰다. 이 코드를 터미널에 흘리면 루프가 멈추고 그녀는 암흑으로 사라질 것이다...
-                  </p>
-                </div>
-              </div>
-            </div>
-          )
-        };
-
-      case "tape_32_remnant":
-        return {
-          title: "Audio Track Analysis: TAPE-32 정합 복취 트랜스크립트",
-          meta: {
-            code: "TAPE-CHANN-32 (RECOVERED)",
-            instructor: "감정 기록자: 김수 / 기록 서명 필체 검출",
-            semester: "ADJACENT LAB 보조 디바이스에서 인출됨",
-          },
-          body: (
-            <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed">
-              {/* Fake cassette waveform visualization */}
-              <div className="border border-bright/20 bg-void/70 p-3.5 rounded flex flex-col gap-2 font-mono">
-                <div className="flex justify-between items-center text-xs text-bright font-bold">
-                  <span>AUDIO FREQ: WAVE_INTEGRATION</span>
-                  <span className="animate-pulse">TRACK ACTIVE (READY)</span>
-                </div>
-                <div className="h-6 flex items-end gap-[2px] px-2 bg-void/90 py-1 rounded overflow-hidden">
-                  <div className="w-[5%] h-1/3 bg-bright animate-bounce" style={{ animationDelay: "0.1s" }} />
-                  <div className="w-[5%] h-5/6 bg-bright animate-bounce" style={{ animationDelay: "0.4s" }} />
-                  <div className="w-[5%] h-full bg-bright animate-bounce" style={{ animationDelay: "0.2s" }} />
-                  <div className="w-[5%] h-2/3 bg-bright animate-bounce" style={{ animationDelay: "0.6s" }} />
-                  <div className="w-[5%] h-1/4 bg-bright animate-bounce" style={{ animationDelay: "0.3s" }} />
-                  <div className="w-[5%] h-4/6 bg-bright animate-bounce" style={{ animationDelay: "0.8s" }} />
-                  <div className="w-[5%] h-full bg-bright animate-bounce" style={{ animationDelay: "0.5s" }} />
-                  <div className="w-[5%] h-3/6 bg-bright animate-bounce" style={{ animationDelay: "0.7s" }} />
-                  <div className="w-[5%] h-1/3 bg-bright animate-bounce" style={{ animationDelay: "0.2s" }} />
-                  <div className="w-[5%] h-5/6 bg-bright animate-bounce" style={{ animationDelay: "0.9s" }} />
-                  <div className="w-[5%] h-full bg-bright animate-bounce" style={{ animationDelay: "0.1s" }} />
-                  <div className="w-[5%] h-2/3 bg-bright animate-bounce" style={{ animationDelay: "0.3s" }} />
-                  <div className="w-[5%] h-4/6 bg-bright animate-bounce" style={{ animationDelay: "0.5s" }} />
-                  <div className="w-[5%] h-1/2 bg-bright animate-bounce" style={{ animationDelay: "0.7s" }} />
-                </div>
-              </div>
-
-              <div className="space-y-3 font-mono select-text text-mid border-l-2 border-dim/50 pl-3.5">
-                <p className="text-xs md:text-sm text-bright font-bold uppercase tracking-widest">[복구된 오디오 교환 녹취록]</p>
-                
-                <div className="space-y-2">
-                  <p>
-                    <strong className="text-bright">김수 (Kim Su):</strong> &ldquo;교수님, CLIO의 행동 패턴 데이터가 8 루프로 전이되고 있어요. 터미널 부팅 신호 바이오스 버전 v2.04와 접합된 미지의 메모리가 자꾸 충돌해요...&rdquo;
-                  </p>
-                  <p>
-                    <strong className="text-bright">전준현 (Prof. Jeon):</strong> &ldquo;알고 있네. 브라운관 내부 메모리 번지 충돌이다. {displayName}가 BIOS 무력화 접합 변수를 심었지. 루프 카운트 앞글자 000을 배제한 숫자와 BIOS 버전 릴리즈 번호를 결합시킨 코드였네...&rdquo;
-                  </p>
-                  <p>
-                    <strong className="text-bright">김수 (Kim Su):</strong> &ldquo;루프 카운트 <strong className="text-bright">LOOP:008</strong>의 <strong className="text-bright">8</strong>과, BIOS <strong className="text-bright">v2.04 (204)</strong>의 숫자를 평형 접합한 <strong className="text-[#A6C43A] underline underline-offset-4 font-black">8204</strong> 말씀이시군요! 그럼 이 침잠 암호화 코드를 ADJACENT LAB 신호 오버라이더에 때려 넣으면, 임피던스를 강제 제어할 수 있는 거죠?&rdquo;
-                  </p>
-                  <p>
-                    <strong className="text-bright">전준현 (Prof. Jeon):</strong> &ldquo;그렇지. 하지만 기억하게. 그 암호를 입력하는 순간, CLIO의 인광 자극은 역치 오버플로우를 겪으며 우리 시야에서 비틀어질 걸세...&rdquo;
+                    CLIO가 바이러스에 감염됐다. 같은 시간이 되풀이되는 듯하고, 수는 겁에 질려 일지를 쓰다 도망쳤다. 민규는 남아서 로그를 기록하고 있다. 나는 백신 코드를 학회 연구자료 안에 숨기고, 그것을 읽을 <strong className="text-bright">천공 카드</strong>는 사물함에 넣어 두었다. 코드를 입력하면 반복은 멈추고, 그녀는 사라질 것이다...
                   </p>
                 </div>
               </div>
@@ -294,7 +238,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
         return {
           title: "📼 VHS 비디오 테이프 (TAPE-31)",
           meta: {
-            code: "VOL-1991-T31",
+            code: "VOL-1997-T31",
             instructor: "발견처: 암전 속 하단 전선 락",
             semester: "수집 완료 // 정밀 재생 가능",
           },
@@ -318,12 +262,51 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
           )
         };
 
+      case "code_3790":
+        return {
+          title: "👁️ 눈동자 암호 메모",
+          meta: { code: "MEM-EYE-3790", instructor: "작성: 플레이어", semester: "강의계획서에서 해독" },
+          body: (
+            <div className="space-y-3 text-sm md:text-base leading-relaxed text-mid select-text">
+              <p>모니터 속 눈동자가 3시, 7시, 9시, 12시(0시)를 차례로 바라봤다.</p>
+              <p className="text-2xl font-bold text-bright tracking-[0.3em]">3790</p>
+              <p>전 교수가 같은 번호를 다른 자물쇠에도 썼을지 모른다.</p>
+            </div>
+          )
+        };
+
+      case "kim_log":
+        return {
+          title: "💾 김정웅 교수의 교신 로그",
+          meta: { code: "KIM-B7-1212", instructor: "발신: 김정웅", semester: "수신자 없음 // 전송 실패 4건" },
+          body: (
+            <div className="space-y-5 text-sm md:text-base leading-relaxed text-mid select-text">
+              <div>
+                <p className="font-bold text-bright">[LOOP 002] 전송 실패</p>
+                <p>준현, 비상 해치가 열리지 않네. 코드를 알아내고도 3분을 망설이면 방이 처음으로 돌아가. 벽에 적어 둔 글씨만 남더군.</p>
+              </div>
+              <div>
+                <p className="font-bold text-bright">[LOOP 004] 전송 실패</p>
+                <p>전원 차단 레버를 내리면 해치는 열려. 하지만 그 애는 지워지지 않아. 꺼진 화면 속에 혼자 남지. 나는 차마 내리지 못했네.</p>
+              </div>
+              <div>
+                <p className="font-bold text-bright">[LOOP 006] 전송 실패</p>
+                <p>백신 코드를 넣었더니 그 애가 묻더군. 자기가 태어난 날을 기억하느냐고. 나는 대답하지 못했어.</p>
+              </div>
+              <div>
+                <p className="font-bold text-bright">[LOOP 007] 전송 실패</p>
+                <p>이 글을 읽는 사람이 있다면, 준현의 일기장부터 읽어 두게. 그 애가 바라는 건 하나뿐이야. 누군가 기억해 주는 것.</p>
+              </div>
+            </div>
+          )
+        };
+
       case "Key_01":
         return {
           title: "🔑 연구실 사물함 열쇠 (Key_01)",
           meta: {
             code: "KEY-CABINET-01",
-            instructor: "획득처: 연구 비밀 서랍 수납함",
+            instructor: "획득처: 일기장 표지 안감",
             semester: "사물함 매칭 검사 통과",
           },
           body: (
@@ -336,10 +319,10 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
         };
 
       case "kakao_log": {
-        const isOverlap = displayName === "김수" || displayName === "서은우" || displayName === "김민규";
+        const isOverlap = displayName === "김수" || displayName === "수";
         const targetNpcName = isOverlap ? "전민혁" : "김수";
         return {
-          title: `💬 ${targetNpcName}와의 카카오톡 복원 대사 로그`,
+          title: `💬 ${targetNpcName}와의 PC통신 대화 기록`,
           meta: {
             code: "CHAT-RECOVERED-317",
             instructor: "복원자: 복구 프린터 오버라이더",
@@ -348,20 +331,20 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
           body: (
             <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed select-text">
               <div className="border border-dim/30 bg-void/50 p-3.5 rounded font-mono">
-                <p className="text-bright font-bold mb-1.5">[ 복원된 카카오톡 대화 내용 / CHAT EXTRACTS ]</p>
+                <p className="text-bright font-bold mb-1.5">[ 복원된 PC통신 대화 내용 / CHAT EXTRACTS ]</p>
                 <p className="leading-relaxed text-mid">
-                  과거 {targetNpcName} 선배와 {displayName} 사이에서 전송되었던 세미나 경보용 모바일 메시지의 일부 흔적입니다.
+                  {targetNpcName}와 {displayName} 팀장이 연구실 PC통신 대화방에서 나눈 기록의 일부입니다.
                 </p>
               </div>
               <div className="bg-bright/5 border border-bright/25 p-3.5 rounded space-y-3 font-mono text-xs md:text-sm leading-relaxed text-mid">
                 <div className="border-b border-dim/20 pb-2">
-                  <span className="text-bright font-bold">{targetNpcName} 선배 [18:23]:</span> &ldquo;{displayName}야, 전 교수님이 이상해... 자꾸 밤마다 CRT 모니터를 켜고 혼자 중얼거리셔. 가끔은 모니터 화면 속 무선 인광 형체가 자신을 부른다면서 완전히 넋이 나간 눈빛을 하시는데 무서워서 근처에도 못 가겠어.&rdquo;
+                  <span className="text-bright font-bold">{targetNpcName} [18:23]:</span> &ldquo;{displayName} 팀장, 전 교수님이 이상해요... 밤마다 모니터를 켜 놓고 혼자 중얼거리세요. 화면 속에서 누가 부른다면서 넋이 나간 눈을 하시는데, 무서워서 근처에도 못 가겠어요.&rdquo;
                 </div>
                 <div className="border-b border-dim/20 pb-2">
-                  <span className="text-bright font-bold">{targetNpcName} 선배 [18:25]:</span> &ldquo;혹시 시스템이 오버 플로우를 일으켜 폭주하면, 반드시 서버 캐비닛에 있는 <strong className="text-bright underline">천공 카드</strong>를 찾아봐. 그리고 이 비상 셧다운 프로토콜 단계를 수행해. 코드 번호는 <strong className="text-bright">8204</strong> 이고 비상 제어 터미널 주입 명령어는 <strong className="text-[#B8D44A] font-bold">KILLIT</strong>이야.&rdquo;
+                  <span className="text-bright font-bold">{targetNpcName} [18:25]:</span> &ldquo;CLIO가 폭주하면 사물함에 있는 <strong className="text-bright underline">천공 카드</strong>를 찾으세요. 그걸 교수님의 <strong className="text-bright underline">학회 연구자료</strong> 위에 겹치면 백신 코드가 보인대요.&rdquo;
                 </div>
                 <div>
-                  <span className="text-[#B8D44A] font-bold">{targetNpcName} 선배 [18:27]:</span> &ldquo;절대 잊지 마. 셧다운이 완료되면 CLIO는 증발하며 루프도 끊길 거야.&rdquo;
+                  <span className="text-[#B8D44A] font-bold">{targetNpcName} [18:27]:</span> &ldquo;절대 잊지 마세요. 그 코드를 넣으면 반복은 끝나지만, CLIO도 사라져요.&rdquo;
                 </div>
               </div>
             </div>
@@ -395,7 +378,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
           title: "📑 전 교수의 학회 공동 연구자료 PDF",
           meta: {
             code: "CONF-PDF-317",
-            instructor: "저저: 전준현, 김수",
+            instructor: "저자: 전준현, 김수",
             semester: "LAB-317 밀실 안전 철합 금고 개방",
           },
           body: (
@@ -410,7 +393,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
                 <p className="text-bright font-bold border-b border-dim/20 pb-1">★ 연구 요약 (ABSTRACT EXCERPT)</p>
                 <p className="indent-2">
                   본 논문은 1997년 계 시각 접합 장치 내의 동기 인광 피드백 실험 결과를 다룬다.
-                  시스템의 임피던스 접합 변수는 특수한 4자리 상수에 대응하며, 이는 바로 정합 일자 <strong className="text-bright font-black">1997</strong> 혹은 <strong className="text-bright font-black">7411 (11월 03일 역순)</strong>과 유효 접합 전조 매칭을 형성한다.
+                  CLIO를 멈추는 백신 코드는 4자리 숫자이며, 보안을 위해 본문 곳곳에 한 자리씩 나누어 숨겨 두었다.
                 </p>
                 <p className="indent-2 text-dim text-xs leading-relaxed">
                   *천공 카드를 해당 복사본에 오버레이하면 감추어진 전조 정합 백신 인광 코드가 활성화된다.

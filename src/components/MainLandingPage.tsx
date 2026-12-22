@@ -518,7 +518,7 @@ export default function MainLandingPage({ onStartGame, onResetState, userName }:
       {/* --- REAL-TIME CCTV SECURITY OVERLAYS (Brought to the foreground - z-30) --- */}
       <div className="absolute inset-x-4 md:inset-x-8 top-4 md:top-8 flex justify-between z-30 pointer-events-none select-text text-[10px] md:text-xs">
         <div className="font-mono text-zinc-500/80 uppercase leading-relaxed tracking-[0.2em] font-medium text-left">
-          <div>1997-08-12</div>
+          <div>1997-12-12</div>
           <div className="flex items-center gap-1.5 shrink-0 mt-0.5">
             <span className="inline-block w-1.5 h-1.5 bg-[#4f5c22] rounded-full animate-pulse" />
             <span>AM {timeString}</span>
@@ -974,7 +974,7 @@ export default function MainLandingPage({ onStartGame, onResetState, userName }:
                 </li>
                 <li className="flex justify-between border-b border-dim/[0.08] pb-1">
                   <span>RECOVERY_DATE:</span>
-                  <span className="text-bright">1997-08-12 CAM-03</span>
+                  <span className="text-bright">1997-12-12 CAM-03</span>
                 </li>
                 <li className="flex justify-between border-b border-dim/[0.08] pb-1">
                   <span>ESTIMATED_RUNTIMES:</span>
@@ -1226,7 +1226,7 @@ function SimulationTrailerFeed({ currentTime, userName }: SimulationTrailerFeedP
               <span className="w-1.5 h-1.5 bg-red-signal rounded-full animate-ping" />
               <span>LAB-317 CAM-03: REC</span>
             </div>
-            <span>1997-08-12 AM 00:17:36</span>
+            <span>1997-12-12 AM 00:17:36</span>
           </div>
 
           <div className="flex-1 my-2 border border-dim/15 rounded relative overflow-hidden flex items-center justify-center">

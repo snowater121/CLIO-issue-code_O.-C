@@ -414,7 +414,7 @@ function KimStudySVG({
             <text x="139" y="171" fill="rgba(184,212,74,0.96)" fontSize="10"
               textAnchor="middle" fontFamily="monospace" fontWeight="bold"
               className="group-hover/safe:fill-[#B8D44A] animate-pulse">
-              [ 🔒 金庫 — 코드 입력 ]
+              [ 🔒 금고 — 증거 장착 ]
             </text>
           </g>
         ) : q09Done ? (
@@ -456,7 +456,7 @@ function KimStudySVG({
             <text x="586" y="173" fill="rgba(58,48,13,0.92)" fontSize="8"
               textAnchor="middle" fontFamily="monospace" fontWeight="bold">VIRUS</text>
             <text x="586" y="185" fill="rgba(58,48,13,0.68)" fontSize="7"
-              textAnchor="middle" fontFamily="monospace">= 탈출코드?</text>
+              textAnchor="middle" fontFamily="monospace">= CLIO 감염</text>
             <text x="586" y="196" fill="rgba(58,48,13,0.68)" fontSize="7"
               textAnchor="middle" fontFamily="monospace">— J.H.C</text>
           </g>
@@ -843,7 +843,7 @@ export default function BackroomsRoom({
     },
   ] : [
     { id: "terminal", label: "💻 폐 터미널",    sub: solvedPuzzles.includes("Q23") ? "완료" : "접속", x: 40, y: 52, clr: "green", dis: solvedPuzzles.includes("Q23") },
-    { id: "safe",     label: "🔒 금고",          sub: !solvedPuzzles.includes("Q23") ? "터미널 먼저" : "코드 입력", x: 12, y: 52, clr: "green", dis: !solvedPuzzles.includes("Q23") || solvedPuzzles.includes("Q09") },
+    { id: "safe",     label: "🔒 금고",          sub: !solvedPuzzles.includes("Q23") ? "터미널 먼저" : "증거 장착", x: 12, y: 52, clr: "green", dis: !solvedPuzzles.includes("Q23") || solvedPuzzles.includes("Q09") },
     { id: "escape_kit", label: "📦 비상 탈출 키트", sub: inventory.includes("escape_kit") ? "획득완료" : "수집하기", x: 68, y: 52, clr: "amber", dis: inventory.includes("escape_kit") },
     { id: "run",      label: "← 통로로 복귀",                       x: 4,  y: 88, clr: "blue" },
   ];

@@ -1,5 +1,17 @@
 import { Room, InteractableType, GameState, ClioInterrupt } from "./types";
 
+// 제한시간(초). 타이머와 실패 화면 문구가 함께 사용합니다.
+export const TIME_LIMIT_SECONDS = 25 * 60;
+
+// 백신 코드를 알아낸 뒤 마지막 선택까지 주어지는 시간(초).
+export const FINAL_CHOICE_SECONDS = 3 * 60;
+
+export const VACCINE_CODE = "1997";
+export const CLIO_BIRTHDAY = { month: 11, day: 3 };
+
+export const INITIAL_LOOP_COUNT = 8;
+export const LOOP_GRAFFITI = "우리가 처음이 아니다";
+
 export const GAME_META = {
   title: "CLIO: THE LAST BROADCAST",
   subtitle: "오류 코드 O>C",
@@ -67,7 +79,7 @@ export const ACT_QUESTS = [
     mechanic: "drag_assemble", answer: "3790", reward: "code_3790" },
   { id: "Q06", act: 2, room: "cabinet", title: "전 교수 일기장 해제",
     mechanic: "dial_lock", answer: "3790", reward: ["Key_01", "diary_37"] },
-  { id: "Q16", act: 2, room: "lab", title: "카카오톡 복원 출력",
+  { id: "Q16", act: 2, room: "lab", title: "PC통신 대화 복원 출력",
     mechanic: "printer_reveal", answer: null, reward: "kakao_log" },
   { id: "Q04", act: 3, room: "cabinet", title: "사물함 해제·천공 카드",
     mechanic: "use_key", answer: null, req: "Key_01", reward: "punch_card" },
@@ -76,21 +88,29 @@ export const ACT_QUESTS = [
   { id: "Q23", act: 3, room: "kim_study", title: "고립된 김정웅 채팅창",
     mechanic: "dead_terminal", answer: null, reward: "kim_log" },
   { id: "Q09", act: 3, room: "secret", title: "학회 연구자료 확보",
-    mechanic: "photo_jigsaw_then_safe",
-    answer: "5137", // 금고 마스터 락 넘버
+    mechanic: "evidence_slots", answer: null,
+    req: ["diary_37", "kakao_log", "kim_log", "escape_kit"],
     reward: "conference_pdf" },
   { id: "Q21", act: 4, room: "lab", title: "최종 해독(천공 카드 오버랩)",
     mechanic: "punchcard_overlay", answer: "1997",
-    req: ["punch_card", "conference_pdf"], reward: "vaccine_code_1997" }
+    req: ["punch_card", "conference_pdf"], reward: "vaccine_code_1997" },
+  { id: "Q29", act: 5, room: "door", title: "마지막 선택",
+    mechanic: "final_choice", answer: null, reward: null }
 ] as const;
 
+/**
+ * 결말 3종. 모두 Q21(백신 코드 해독)을 마친 뒤 비상 해치에서 갈린다.
+ * - A_LIBERATION: 키패드에 백신 코드를 넣고, CLIO의 생일(전 교수 일기장)을 맞힌다.
+ * - B_ESCAPE: 전원 차단 레버를 내린다.
+ * - C_RESIDUE: FINAL_CHOICE_SECONDS 안에 고르지 않는다. 2막부터 다시 시작한다.
+ */
 export const ENDINGS = {
-  A_LIBERATION: { trigger: "input_1997", require: ["diary_37"],
-    text: "...고마워. 기억해줘서." },
-  B_ESCAPE: { trigger: "kill_switch", clioLine: "그럴 줄 알았어." },
-  C_RESIDUE: { trigger: "timeout_180s", loopTo: 2,
-    graffiti: "우리가 처음이 아니다" }
+  A_LIBERATION: { title: "해방", clioLine: "...고마워. 기억해줘서." },
+  B_ESCAPE: { title: "탈출", clioLine: "그럴 줄 알았어." },
+  C_RESIDUE: { title: "잔류", clioLine: "다시 와줬네. 나 기다렸어." }
 } as const;
+
+export type EndingId = keyof typeof ENDINGS;
 
 // PDF 6막 진행 톤(공포도/Phase/색조)
 export const ACT_PHASES = {
@@ -128,23 +148,26 @@ export const QUESTS: Quest[] = ACT_QUESTS.map(q => {
     hint = "4자리 다이얼 자물쇠에 눈동자 힌트 암호(3790)를 대입하여 교수님의 일기장을 확인하십시오.";
     solvedHint = "일기장 다이얼 '3790'을 열고 사물함 열쇠(Key_01)와 자료를 얻었습니다.";
   } else if (q.id === "Q16") {
-    hint = "복구 프린터를 가동하여 과거 카카오톡 복원 로그 대화 내용을 출력하십시오.";
-    solvedHint = "서로 의심하는 정황이 남겨진 복원 카카오톡 대화 인쇄본을 획득했습니다.";
+    hint = "복구 프린터를 가동하여 팀원들의 PC통신 대화 기록을 출력하십시오.";
+    solvedHint = "서로 의심하는 정황이 남겨진 PC통신 대화 인쇄본을 획득했습니다.";
   } else if (q.id === "Q04") {
     hint = "획득한 Key_01 열쇠를 꺼내 잠긴 사물함 격벽을 풀고, 그 안의 반투명 천공 카드를 획득하십시오.";
     solvedHint = "반투명 가공된 천공 카드를 무사히 얻었습니다.";
   } else if (q.id === "Q02") {
-    hint = "서재 책장의 책들을 드래그해서 V-I-R-U-S 순서로 글자를 바르게 맞춰보세요.";
+    hint = "서재 책장의 책을 두 권씩 클릭해 자리를 바꾸며 V-I-R-U-S 순서로 맞춰보세요.";
     solvedHint = "서재 책장이 스르륵 갈라지며 [생화학 밀실] 탭이 활성화되었습니다.";
   } else if (q.id === "Q23") {
     hint = "고립된 김정웅 교수의 낡은 터미널을 다시 켜고 전파 오류 상태를 확인하십시오.";
     solvedHint = "외부 신호 공급 중단 에러 상태인 것을 무사히 확인했습니다.";
   } else if (q.id === "Q09") {
-    hint = "찢어진 서버 구조도 퍼즐을 순서대로 맞추고, 액자 보관함 뒤 마스터 번호(5137)를 입력해 학회 자료를 획득하십시오.";
+    hint = "금고 제어 장치의 슬롯 4개에 일기장, PC통신 대화 기록, 김정웅 교수의 교신 로그, 비상 탈출 키트를 모두 끼우면 금고가 열립니다.";
     solvedHint = "올해 핵심 학회 연구자료(PDF)를 비밀 금고에서 무사히 획득했습니다.";
   } else if (q.id === "Q21") {
-    hint = "제한시간 [03:00] 내에, 반투명 천공 카드를 드래그하여 PDF 문서 위에 오버랩해 백신 코드(1997)를 찾아내십시오.";
+    hint = "반투명 천공 카드를 드래그하여 PDF 문서 위에 오버랩해 백신 코드(1997)를 찾아내십시오.";
     solvedHint = "최종 백신 패스코드 1997 확인 완료!";
+  } else if (q.id === "Q29") {
+    hint = "비상 해치로 가세요. 키패드에 백신 코드를 넣거나, 옆의 전원 차단 레버를 내릴 수 있습니다. CLIO에게 제대로 작별하고 싶다면 전 교수의 일기장과 김정웅 교수의 교신 로그를 먼저 읽어 두세요.";
+    solvedHint = "선택을 마쳤습니다.";
   }
 
   return {
@@ -212,6 +235,8 @@ export function getQuestStatus(questId: string, state: GameState, blackoutActive
     if (questId === "Q21") return 'active';
   }
 
+  if (q.act === 5) return act >= 5 ? 'active' : 'locked';
+
   return 'locked';
 }
 
@@ -251,9 +276,9 @@ export const CLUE_TRIGGERS: Record<string, {
     solvedHint: "자물쇠 봉인을 풀었어요. 사물함 열쇠(Key_01)와 숨겨진 일기를 얼른 읽어보세요."
   },
   Q16: {
-    keywords: ["카카오톡", "채팅", "톡", "프린터", "출력", "분열"],
+    keywords: ["PC통신", "대화방", "채팅", "프린터", "출력", "분열"],
     hints: [
-      "프린터 작동 버튼을 클릭해 예전 카카오톡 복원 로그 대화를 출력해 보세요."
+      "프린터 작동 버튼을 클릭해 예전 PC통신 대화 기록을 출력해 보세요."
     ],
     solvedHint: "조작된 채팅은... 어차피 내가 다 지울 거니까 신경 쓰지 마세요."
   },
@@ -267,7 +292,7 @@ export const CLUE_TRIGGERS: Record<string, {
   Q02: {
     keywords: ["책", "책장", "정렬", "스펠링", "VIRUS"],
     hints: [
-      "책꽂이 문자들을 드래그해서 'V-I-R-U-S' 순서로 바르게 맞춰보세요."
+      "책을 두 권씩 클릭해 자리를 바꿔서 'V-I-R-U-S' 순서로 바르게 맞춰보세요."
     ],
     solvedHint: "쿵... 무거운 책장 격벽이 무너지고 비밀 공간 '밀실'이 모습을 드러냅니다."
   },
@@ -279,9 +304,9 @@ export const CLUE_TRIGGERS: Record<string, {
     solvedHint: "어차피 대화 전송 상황이 가망 없네요. 우릴 끊을 수는 없어요."
   },
   Q09: {
-    keywords: ["구조도", "금고", "번호", "5137"],
+    keywords: ["금고", "슬롯", "증거", "제어 장치"],
     hints: [
-      "슬라이드하며 찢어진 구조도 퍼즐을 복구한 후에, 뒤에 나오는 비밀번호 '5137'을 금고에 입력해 열어보세요."
+      "금고는 번호로 열리지 않아요. 지금까지 모은 증거 네 개를 슬롯에 하나씩 끼워 보세요. 일기장, 대화 기록, 교신 로그, 그리고 탈출 키트요."
     ],
     solvedHint: "올해 핵심 학술 공동 연구 자료 문서를 금고 안에서 확보했습니다."
   },

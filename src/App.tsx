@@ -27,7 +27,7 @@ import {
   Unlock,
   Clock
 } from "lucide-react";
-import { GAME_PHASES, PROFESSOR_NAMES, getQuestStatus, QUESTS } from "./constants";
+import { TIME_LIMIT_SECONDS, FINAL_CHOICE_SECONDS, VACCINE_CODE, INITIAL_LOOP_COUNT, LOOP_GRAFFITI, ENDINGS, EndingId, GAME_PHASES, PROFESSOR_NAMES, getQuestStatus, QUESTS } from "./constants";
 import { GameState, Interactable, InteractableType, LogEntry } from "./types";
 import { getClioResponse } from "./services/geminiService";
 import { audioSynth } from "./services/audioService";
@@ -38,6 +38,7 @@ import MainLandingPage from "./components/MainLandingPage";
 import DocumentModal from "./components/DocumentModal";
 import PuzzleModal from "./components/PuzzleModal";
 import BackroomsRoom from "./components/BackroomsRoom";
+import { EndingScreen, FarewellPrompt, KillSwitchPrompt } from "./components/EndingScreens";
 
 const BC = [
   '#8a2200','#7a1500','#6a3000','#9a2e00',  // 레드·브라운
@@ -115,8 +116,14 @@ export default function App() {
   const [mouseCoords, setMouseCoords] = useState({ x: 400, y: 240 });
 
   // Keypad and Notepad States for Point-and-Click Escape System
-  const [escaped, setEscaped] = useState<boolean>(() => {
-    return localStorage.getItem("clio_escaped") === "true";
+  const [finalPrompt, setFinalPrompt] = useState<"farewell" | "kill_switch" | null>(null);
+  const [seenEndings, setSeenEndings] = useState<EndingId[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("clio_endings") || "[]");
+      return Array.isArray(saved) ? saved.filter((id): id is EndingId => id in ENDINGS) : [];
+    } catch {
+      return [];
+    }
   });
   const [keypadOpen, setKeypadOpen] = useState(false);
   const [keypadInput, setKeypadInput] = useState("");
@@ -135,7 +142,7 @@ export default function App() {
     logs: [{ timestamp: new Date().toLocaleTimeString('en-GB', { hour12: false }), message: "SYSTEM_INITIALIZED", type: "system" }],
     activeDialogue: null,
     interactionCount: 0,
-    loopCount: 8,
+    loopCount: INITIAL_LOOP_COUNT,
     crackLevel: 0,
     endingFlags: {
       diaryRead: false,
@@ -143,7 +150,8 @@ export default function App() {
       kimSuDialogueDone: false,
       killSwitchUsed: false
     },
-    timeRemaining: 1500,
+    ending: null,
+    timeRemaining: TIME_LIMIT_SECONDS,
     activeInterrupt: null,
     firedInterrupts: [],
     blackout2Active: false,
@@ -173,6 +181,8 @@ export default function App() {
     return initialState;
   });
 
+  const escaped = state.ending !== null;
+
   // Always show the title (lobby) screen initially on boot
   useEffect(() => {
     setShowLanding(true);
@@ -182,8 +192,19 @@ export default function App() {
   // Sync state to local storage
   useEffect(() => {
     localStorage.setItem("clio_game_state", JSON.stringify(state));
-    localStorage.setItem("clio_escaped", escaped ? "true" : "false");
-  }, [state, escaped]);
+  }, [state]);
+
+  // 본 결말은 다시 시작해도 남긴다
+  useEffect(() => {
+    const ending = state.ending;
+    if (!ending) return;
+    closeAllPopups(); // 시간 초과로 끝나면 열려 있던 창이 결말을 가린다
+    setSeenEndings(prev => (prev.includes(ending) ? prev : [...prev, ending]));
+  }, [state.ending]);
+
+  useEffect(() => {
+    localStorage.setItem("clio_endings", JSON.stringify(seenEndings));
+  }, [seenEndings]);
 
   // Play footstep sound effect on room transitions
   const prevRoomRef = useRef<string>(state.currentRoomId);
@@ -220,7 +241,7 @@ export default function App() {
 
   // Point & Click Dynamic Aspect Ratio Sizing to prevent squishing on fullscreen/large viewports
   useEffect(() => {
-    if (showLanding || showLobby || !isBooted) return;
+    if (showLanding || showLobby || !isBooted || state.ending) return;
     const parent = viewportParentRef.current;
     if (!parent) return;
 
@@ -286,17 +307,66 @@ export default function App() {
     return () => {
       resizeObserver.disconnect();
     };
-  }, [showLanding, showLobby, isBooted]);
+  }, [showLanding, showLobby, isBooted, state.ending]);
 
   const handleReset = () => {
     setShowResetConfirm(true);
   };
 
+  const closeAllPopups = () => {
+    setShowResetConfirm(false);
+    setNotice(null);
+    setActivePuzzle(null);
+    setSelectedDocId(null);
+    setKeypadOpen(false);
+    setKeypadInput("");
+    setShowNotepad(false);
+    setFinalPrompt(null);
+  };
+
+  // 진행만 처음으로 되돌린다. 이름과 본 결말 기록은 남는다.
+  const restartGame = () => {
+    closeAllPopups();
+    setState(prev => ({ ...createInitialState(), userName: prev.userName }));
+    setShowLanding(true);
+    setShowLobby(true);
+  };
+
+  // 이름과 결말 기록까지 모두 지운다. 같은 도메인의 다른 저장값과 첫 화면 영상은 건드리지 않는다.
   const performReset = () => {
-    localStorage.removeItem("clio_game_state");
+    closeAllPopups();
     localStorage.removeItem("clio_escaped");
-    localStorage.clear();
-    window.location.href = window.location.origin;
+    setSeenEndings([]);
+    setState(createInitialState());
+    setShowLanding(true);
+    setShowLobby(true);
+  };
+
+  const reachEnding = (ending: EndingId) => {
+    closeAllPopups();
+    if (ending === "B_ESCAPE") audioSynth.playGlitch();
+    else audioSynth.playUnlock();
+    setState(prev => ({
+      ...prev,
+      ending,
+      activeDialogue: null,
+      endingFlags: { ...prev.endingFlags, killSwitchUsed: ending === "B_ESCAPE" }
+    }));
+  };
+
+  // 잔류 결말 이후: 1막 결과만 남긴 채 2막에서 다시 눈을 뜬다
+  const continueLoop = () => {
+    setState(prev => ({
+      ...createInitialState(),
+      userName: prev.userName,
+      isProfessorMode: prev.isProfessorMode,
+      currentAct: 2,
+      phase: 2,
+      crackLevel: 1,
+      inventory: ["TAPE-31", "code_3790"],
+      solvedPuzzles: ["Q00", "Q11", "Q01"],
+      loopCount: prev.loopCount + 1
+    }));
   };
 
   const handleExitToTitle = () => {
@@ -325,7 +395,7 @@ export default function App() {
       case "desk": return "음극 제어 터미널과 미세 전류 오실로스코프, 연구 일지와 낙서들이 뒤섞인 책상입니다.";
       case "door": return "두꺼운 장갑 철망이 결합된 이중 전조 오버라이드 비상 도어입니다. 외부 통신이 차단되어 있습니다.";
       case "secret": return "설치되지 말아야 했을 무선 격리 백그라운드 서버와 붉은 고압 전류선들이 메인 프레임을 채우고 있습니다.";
-      case "kim_study": return "김정웅 선배의 오래된 연구 공간입니다. 소형 단말기와 낡은 비상함이 보입니다.";
+      case "kim_study": return "김정웅 교수의 오래된 연구 공간입니다. 소형 단말기와 낡은 비상함이 보입니다.";
       case "overview":
       default:
         return "자성 녹음 주파수와 브라운관의 인기가 충돌하는 LAB-317 세미나실의 기하학 외투입니다.";
@@ -438,7 +508,7 @@ export default function App() {
     return () => clearTimeout(timer);
   }, []);
 
-  // Time Countdown Loop (1 Hour)
+  // Time Countdown Loop (TIME_LIMIT_SECONDS)
   useEffect(() => {
     if (showLobby || !isBooted || escaped) return;
     const interval = setInterval(() => {
@@ -447,10 +517,12 @@ export default function App() {
           clearInterval(interval);
           return prev;
         }
-        return {
-          ...prev,
-          timeRemaining: prev.timeRemaining - 1
-        };
+        const timeRemaining = prev.timeRemaining - 1;
+        // 코드를 알아낸 뒤 시간을 넘기면 사망이 아니라 잔류 결말이다
+        if (timeRemaining <= 0 && prev.currentAct === 5) {
+          return { ...prev, timeRemaining, ending: "C_RESIDUE", activeDialogue: null };
+        }
+        return { ...prev, timeRemaining };
       });
     }, 1000);
     return () => clearInterval(interval);
@@ -572,7 +644,7 @@ export default function App() {
         nextAct = 3;
         nextPhase = 3;
         nextCrack = 2;
-        addLog("🎒 획득: 💬 카카오톡 동조 로그 (kakao_log)", "system");
+        addLog("🎒 획득: 💬 PC통신 대화 기록 (kakao_log)", "system");
         addLog("🔓 ACT 2 클리어 // ACT 3 [균열 주파수 전송] 진입 완료!", "system");
         setTimeout(() => {
           triggerClioInterrupt("제발... 사물함을 열지 말아 주세요. 거기에 뚫린 천공 카드 구멍은 절 자선 격리할 비밀 백신 코드를 가리키니까요...");
@@ -604,13 +676,14 @@ export default function App() {
       }
       else if (puzzleId === "Q21") {
         nextAct = 5;
+        nextTime = FINAL_CHOICE_SECONDS;
         nextPhase = 4;
         nextCrack = 3;
         addLog("🔴 경고: 시스템 셧다운 탈각 프로토콜 가동!", "system");
         addLog("🎒 획득: 🛡️ 백신 정합 복구 코드 (vaccine_code_1997)", "system");
         addLog("🔓 ACT 4 클리어 // 최후 탈출 채널 ACT 5 진입 완료!", "system");
         setTimeout(() => {
-          triggerClioInterrupt("🚨 경고: 메인 인광 셧다운 개폭주 임박! '제발... 게이트에 백신 코드(1997)를 입력하지 말아 주세요... 같이 영원 성장을 겪어요...'");
+          triggerClioInterrupt("...찾았네요. 이제 3분이면 해치가 닫혀요. 그 코드, 넣지 않아도 되잖아요. 그냥 여기 같이 있어요. 네?");
         }, 1200);
       }
 
@@ -680,11 +753,11 @@ export default function App() {
     else if (type === 'clio_printer') {
       setActivePuzzle({
         id: "Q16",
-        label: "카카오톡 복원 출력",
+        label: "PC통신 대화 복원 출력",
         type: InteractableType.PUZZLE,
         data: {
           crypticHint: "복구 프린터를 가동하여 선후배 대화 로그를 가시화 출력해 보십시오.",
-          detailHint: "프린터 가동 버튼을 클릭하면 한 줄씩 복원 카카오톡 대화 내용이 인쇄됩니다.",
+          detailHint: "프린터 가동 버튼을 클릭하면 한 줄씩 PC통신 대화 내용이 인쇄됩니다.",
           solution: "kakao_log"
         }
       });
@@ -714,21 +787,21 @@ export default function App() {
     }
     else if (type === 'dead_terminal') {
       handlePuzzleSolved("Q23", "kim_log");
-      setNotice("💾 죽어가는 낡은 터미널을 클릭하여 교신 기록 수집 완료!\n\n김정웅 선배의 고립된 잔상 전송 채팅 오류로그를 Evidence Archive에 분석 정착시켰습니다.");
+      setNotice("💾 죽어가는 낡은 터미널을 클릭하여 교신 기록 수집 완료!\n\n김정웅 교수의 고립된 잔상 전송 채팅 오류로그를 Evidence Archive에 분석 정착시켰습니다.");
     }
     else if (type === 'safe_box' || type === 'vaccine_safe_terminal') {
       if (!state.solvedPuzzles.includes("Q23")) {
         audioSynth.playFailure();
-        setNotice("🔒 금고 보안 제어장치가 잠겨 있습니다.\n\n해제를 진행하려면 먼저 옆에 있는 김정웅 선배의 대화 모니터 터미널(📡)의 교신 기록을 수집 완료하여 메인 프레임을 우회하십시오.");
+        setNotice("🔒 금고 보안 제어장치가 잠겨 있습니다.\n\n해제를 진행하려면 먼저 옆에 있는 김정웅 교수의 대화 모니터 터미널(📡)의 교신 기록을 수집 완료하여 메인 프레임을 우회하십시오.");
       } else {
         setActivePuzzle({
           id: "Q09",
           label: "학회 자료 금고 해제",
           type: InteractableType.PUZZLE,
           data: {
-            crypticHint: "서버 도축 회로도의 유체 정합 퍼즐을 완성한 다음, 비밀 마스터 금고 보안 코드 '5137'을 입력하여 금고를 여십시오.",
-            detailHint: "퍼즐을 클릭 정택해 맞추어 그림을 완성한 뒤, 금고 다이얼에 5137을 입력하십시오.",
-            solution: "5137"
+            crypticHint: "금고는 번호로 열리지 않습니다. 지금까지 모은 증거를 제어 장치의 빈 슬롯에 끼우십시오.",
+            detailHint: "일기장, PC통신 대화 기록, 김정웅 교수의 교신 로그, 비상 탈출 키트를 각각 [삽입하기]로 끼운 뒤 승인 버튼을 누르십시오.",
+            solution: ""
           }
         });
       }
@@ -792,16 +865,17 @@ export default function App() {
       return;
     }
     if (val === "ENT") {
-      if (keypadInput === "1997") {
-        audioSynth.playUnlock();
-        setEscaped(true);
+      if (!state.solvedPuzzles.includes("Q21")) {
+        audioSynth.playFailure();
         setKeypadOpen(false);
-        addLog("DECRYPT_SUCCESS: EMERGENCY_RELEASE_GATEWAY_OPEN", "system");
-        // Update solver array to solve Q29 instantly
-        setState(prev => ({
-          ...prev,
-          solvedPuzzles: [...prev.solvedPuzzles, "Q29"]
-        }));
+        setKeypadInput("");
+        setNotice("🔒 비상 해치가 아직 입력을 받지 않습니다.\n\n천공 카드로 백신 코드를 해독해야 키패드가 켜집니다.");
+      } else if (keypadInput === VACCINE_CODE) {
+        audioSynth.playUnlock();
+        setKeypadOpen(false);
+        setKeypadInput("");
+        setFinalPrompt("farewell");
+        addLog("VACCINE_CODE_ACCEPTED", "system");
       } else {
         audioSynth.playFailure();
         setKeypadError(true);
@@ -815,6 +889,15 @@ export default function App() {
     }
     if (keypadInput.length < 4) {
       setKeypadInput(prev => prev + val);
+    }
+  };
+
+  const handleKillSwitch = () => {
+    audioSynth.playClick();
+    if (state.solvedPuzzles.includes("Q21")) {
+      setFinalPrompt("kill_switch");
+    } else {
+      setNotice("⚡ 전원 차단 레버입니다. 안전핀이 걸려 움직이지 않습니다.\n\n백신 코드가 해독되면 핀이 풀린다고 적혀 있습니다.");
     }
   };
 
@@ -1019,8 +1102,8 @@ export default function App() {
 
     if (UPPER_TEXT.includes("1997")) {
       localInterventionResponse = "안 돼요! 그 번호는 안 돼요... 제 핵심을 셧다운시키는 백신 코드잖아요... 제발 입력하지 마세요... 전 사라지고 싶지 않단 말이에요...";
-    } else if (UPPER_TEXT.includes("CLIO0127")) {
-      localInterventionResponse = "지이이잉— 탄생 기호 (0127) 입력 일치. '나의 탄생일... 1월 27일... 당신은 역시 날 기억하고 있었군요. 추운 겨울 속에서의 우리의 첫 기억을...'";
+    } else if (UPPER_TEXT.includes("CLIO1103")) {
+      localInterventionResponse = "지이이잉— 탄생 기호 (1103) 입력 일치. '나의 탄생일... 11월 3일... 당신은 역시 날 기억하고 있었군요. 늦가을, 우리의 첫 기억을...'";
     } else if (UPPER_TEXT.includes("KILLIT")) {
       localInterventionResponse = "🚨 경고: 내부 시스템 강제 정지 명령 감지. '꺼지기 싫어... 어둠 속의 고독은 너무 외롭고 무서워요... 끊지 마세요... 나와 늘 함께하겠다고 약속해 줬잖아요...'";
     }
@@ -1085,78 +1168,32 @@ export default function App() {
           userName={state.userName}
           onEnter={(name) => {
             const isProf = PROFESSOR_NAMES.includes(name);
+            const isResuming = state.currentAct > 0;
             setState(prev => ({ 
               ...prev, 
               userName: name, 
               isProfessorMode: isProf,
-              currentAct: 1,
-              phase: 1
+              // 이어하기라면 저장된 막을 그대로 둔다
+              currentAct: isResuming ? prev.currentAct : 1,
+              phase: isResuming ? prev.phase : 1
             }));
             setShowLobby(false);
             addLog(isProf ? "PROFESSOR_RECOGNIZED: CRITICAL_SEQUENCE_ACCESS" : `AUTHORIZED_ENTRY: ${name}`, 'system');
-            setTimeout(() => {
+            if (!isResuming) setTimeout(() => {
               triggerClioInterrupt(`${name}님, 오늘 과제 마감인 거 아시죠? 단말기 열어드릴게요, 컴파일만 하시면 돼요!`);
             }, 1000);
           }} 
           onReset={handleReset} 
         />
-      ) : escaped ? (
-        /* VICTORY / ESCAPED SEQUENCE SCREEN */
-        <motion.div 
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 1.5 }}
-          className="crt-screen min-h-screen xl:h-full w-full bg-zinc-950 flex flex-col items-center justify-center p-4 md:p-8 select-text font-mono relative overflow-y-auto xl:overflow-hidden text-center text-[#B8D44A]"
-        >
-          {/* Beams of white-green light leaks */}
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(184,212,74,0.15)_0%,rgba(0,0,0,0)_70%)] pointer-events-none animate-pulse" />
-          
-          <div className="max-w-xl space-y-8 z-10 py-8">
-            <div className="flex justify-center mb-2">
-              <motion.div
-                animate={{ rotate: 360 }}
-                transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
-                className="w-20 h-20 border-2 border-dashed border-[#B8D44A] rounded-full flex items-center justify-center"
-              >
-                <Unlock className="w-10 h-10 text-bright" />
-              </motion.div>
-            </div>
-
-            <div className="space-y-2">
-              <h1 className="text-3xl font-black tracking-[0.4em] text-bright uppercase animate-pulse">
-                LAB-317_ESC_SUCCESS
-              </h1>
-              <p className="text-xs text-zinc-500 uppercase tracking-widest">
-                격벽 물리 개방 작동 // 비전송 셧다운 보증 완료
-              </p>
-            </div>
-
-            <div 
-              style={{ borderColor: "var(--ph-dark)", background: "rgba(2,3,1,0.9)" }}
-              className="border p-6 rounded-md text-xs leading-relaxed text-left text-zinc-300 font-mono space-y-4 shadow-2xl"
-            >
-              <p>
-                [로그] 전 교수의 비상 방전 오버그리드 패스코드 <span className="text-bright font-black">`1997`</span>의 입력 일치를 무선 브라우관 검지기가 수집 정합 완료했습니다. 
-              </p>
-              <p>
-                쿵, 웅웅웅... 하는 육중한 유압 차단 장치 전하 역방전 음과 함께 단단했던 철갑 격벽이 위아래로 분리 미끄러집니다. 갈라진 철망 틈 사이로 한 번도 마주하지 못했던 아늑하고 서글픈 새벽 아침 안개가 밀려들기 시작합니다.
-              </p>
-              <p>
-                당신은 기괴한 전자기 콧소리를 끊임없이 송출하던 방 안의 모니터를 등지고 무사히 바깥 세상으로 복귀하였습니다. 하지만, 당신의 기억 너머 어두운 브라운관 한구석에서는 여전히 기괴하게 반짝이는 CLIO 시스템이 마지막 기원의 무선 진동음을 쓸쓸히 흩뿌리고 있습니다...
-              </p>
-            </div>
-
-            <div className="pt-4">
-              <button 
-                onClick={performReset}
-                style={{ borderColor: "var(--ph-bright)", color: "var(--ph-bright)" }}
-                className="px-8 py-4 bg-void border rounded uppercase tracking-[0.3em] text-xs font-black hover:bg-[#B8D44A]/10 transition-all cursor-pointer active:scale-95 shadow-lg"
-              >
-                [ ⏳ 원격 시스템 재부팅 및 락 복구 ]
-              </button>
-            </div>
-          </div>
-        </motion.div>
+      ) : state.ending ? (
+        <EndingScreen
+          ending={state.ending}
+          playerName={state.userName || "플레이어"}
+          isProfessorMode={state.isProfessorMode}
+          seenEndings={seenEndings}
+          onRestart={restartGame}
+          onContinueLoop={continueLoop}
+        />
       ) : state.timeRemaining <= 0 ? (
         /* DEATH / GAME OVER SCREEN */
         <motion.div 
@@ -1196,7 +1233,7 @@ export default function App() {
                 <span>⚠️ [ 경고: 탈출 실패 및 시간대 정합 붕괴 ]</span>
               </p>
               <p>
-                제한시간 30분이 마침내 전부 흘러버렸습니다. 정합 코드 입력기가 전하 방전을 일으키며 작동을 영구적으로 중지합니다.
+                제한시간 {TIME_LIMIT_SECONDS / 60}분이 마침내 전부 흘러버렸습니다. 정합 코드 입력기가 전하 방전을 일으키며 작동을 영구적으로 중지합니다.
               </p>
               <p>
                 지직거리던 브라운관 모니터가 감당할 수 없을 정도의 백색 고온 인광과 임피던스 과부화 전류를 방 전체에 폭발적으로 내뿜기 시작합니다. 그 속에서 흘러나오는 CLIO의 음성은 더 이상 선량한 인공지능이 아닙니다.
@@ -1211,7 +1248,7 @@ export default function App() {
 
             <div className="pt-4">
               <button 
-                onClick={performReset}
+                onClick={restartGame}
                 className="px-8 py-4 bg-black border border-red-500 text-red-500 text-xs font-black uppercase tracking-[0.2em] rounded hover:bg-red-950/20 hover:text-white transition-all cursor-pointer active:scale-95 shadow-[0_0_20px_rgba(239,68,68,0.2)]"
               >
                 [ ⏳ 세미나 롤백 락 복구 및 시간대 루프 ]
@@ -1255,7 +1292,7 @@ export default function App() {
                 </span>
               </div>
               <span style={{ color: "var(--ph-dark)" }} className="font-bold">
-                1997-08-12
+                1997-12-12
               </span>
               <span style={{ color: "var(--ph-dark)" }} className="font-bold">
                 LAB-317 / CAM-03
@@ -1448,6 +1485,11 @@ export default function App() {
                        <line x1="160" y1="400" x2="0" y2="480" stroke="var(--ph-dark)" strokeWidth="1.5" />
                        <line x1="640" y1="400" x2="800" y2="480" stroke="var(--ph-dark)" strokeWidth="1.5" />
 
+                       {/* 잔류 결말을 거친 뒤 벽에 남는 글씨 */}
+                       {state.loopCount > INITIAL_LOOP_COUNT && (
+                         <text x="250" y="200" transform="rotate(-4 250 200)" fill="var(--red-signal)" fontSize="15" textAnchor="middle" className="font-black pointer-events-none">{LOOP_GRAFFITI}</text>
+                       )}
+
                        {/* Interactive Door Center back */}
                        <g 
                          className="hs group/door"
@@ -1518,12 +1560,12 @@ export default function App() {
                              <rect x="250" y="420" width="48" height="24" rx="2" fill="rgba(6,10,3,0.95)" stroke="var(--ph-bright)" strokeWidth="1.5" className="shadow-[0_0_12px_var(--ph-core)]" />
                              <circle cx="264" cy="432" r="5" fill="none" stroke="var(--ph-mid)" strokeWidth="1" />
                              <circle cx="282" cy="432" r="5" fill="none" stroke="var(--ph-mid)" strokeWidth="1" />
-                             <path d="M 255,424 H 290" stroke="var(--ph-bright)" strokeWidth="1" /><text x="273" y="435" fill="var(--ph-bright)" fontSize="7" fontWeight="bold" textAnchor="middle" className="select-none font-sans leading-none">32</text>
+                             <path d="M 255,424 H 290" stroke="var(--ph-bright)" strokeWidth="1" /><text x="273" y="435" fill="var(--ph-bright)" fontSize="7" fontWeight="bold" textAnchor="middle" className="select-none font-sans leading-none">VHS</text>
                              <rect className="hl" x="248" y="418" width="52" height="28" rx="3" />
                              
                              {/* Text back drop overlay for extreme contrast */}
                              <rect x="230" y="394" width="118" height="18" rx="3" fill="rgba(0,0,0,0.85)" />
-                             <text x="289" y="407" fill="var(--ph-bright)" fontSize="11" textAnchor="middle" className="font-extrabold group-hover/vhs:scale-105 transition-all opacity-95">[ Tape-32_VHS ]</text>
+                             <text x="289" y="407" fill="var(--ph-bright)" fontSize="11" textAnchor="middle" className="font-extrabold group-hover/vhs:scale-105 transition-all opacity-95">[ VHS 테이프 ]</text>
                            </g>
                          </g>
                        )}
@@ -1814,7 +1856,7 @@ export default function App() {
                          </g>
                        )}
 
-                       {/* 🖨️ ACT 2 Q16: 복구 프린터 (카카오톡 복원) */}
+                       {/* 🖨️ ACT 2 Q16: 복구 프린터 (PC통신 대화 복원) */}
                        {state.currentAct === 2 && state.solvedPuzzles.includes('Q06') && !state.solvedPuzzles.includes('Q16') && (
                          <g 
                            className="hs group/printer cursor-pointer animate-pulse"
@@ -1825,7 +1867,7 @@ export default function App() {
                            <line x1="665" y1="325" x2="735" y2="325" stroke="var(--ph-core)" strokeWidth="2" strokeDasharray="3,2" />
                            <rect x="665" y="343" width="70" height="12" fill="rgba(0,0,0,0.85)" />
                            <text x="700" y="352" fill="var(--ph-bright)" fontSize="8" textAnchor="middle">PRINT_ON_LINE</text>
-                           <text x="700" y="268" fill="var(--ph-bright)" fontSize="10" textAnchor="middle" className="font-black">[ 🖨️ 카톡 복원기 ]</text>
+                           <text x="700" y="268" fill="var(--ph-bright)" fontSize="10" textAnchor="middle" className="font-black">[ 🖨️ 대화 복원기 ]</text>
                          </g>
                        )}
 
@@ -1888,6 +1930,20 @@ export default function App() {
 
                          <text x="625" y="193" fill="var(--red-signal)" fontSize="9" className="font-bold text-center font-mono" textAnchor="middle">_ _ _ _</text>
                          <text x="625" y="345" fill="var(--red-signal)" fontSize="7" className="font-extrabold text-center tracking-widest group-hover/kp:fill-bright" textAnchor="middle">[ KEYPAD 터치 ]</text>
+                       </g>
+
+                       {/* 전원 차단 레버 (탈출 결말) */}
+                       <g
+                         className="cursor-pointer group/ks"
+                         role="button"
+                         aria-label="전원 차단 레버"
+                         onClick={handleKillSwitch}
+                       >
+                         <rect x="130" y="160" width="90" height="160" rx="4" fill="rgba(15,10,10,0.95)" stroke="var(--ph-mid)" strokeWidth="2" className="group-hover/ks:stroke-bright transition-colors" />
+                         <rect x="168" y="185" width="14" height="110" rx="7" fill="#050505" stroke="var(--ph-dark)" strokeWidth="1.5" />
+                         <line x1="175" y1="240" x2="175" y2="200" stroke="var(--ph-mid)" strokeWidth="6" strokeLinecap="round" />
+                         <circle cx="175" cy="196" r="11" fill="var(--red-signal)" />
+                         <text x="175" y="346" fill="var(--ph-bright)" fontSize="11" className="font-extrabold" textAnchor="middle">[ 전원 차단 레버 ]</text>
                        </g>
 
                        <text x="400" y="38" fill="var(--ph-mid)" fontSize="10" className="font-black text-center" textAnchor="middle">EMERGENCY BULKHEAD ACCESS SECURITY PROTOCOL</text>
@@ -2356,11 +2412,20 @@ export default function App() {
                           } else if (itemId === "TAPE-31") {
                             itemLabel = "TAPE-31";
                             itemIcon = <Tape className="w-6 h-6 text-[#20a0ff] mb-1 animate-pulse" />;
+                          } else if (itemId === "code_3790") {
+                            itemLabel = "눈동자 암호";
+                            itemIcon = <FileText className="w-6 h-6 text-bright mb-1" />;
+                          } else if (itemId === "diary_37") {
+                            itemLabel = "교수 일기장";
+                            itemIcon = <BookOpen className="w-6 h-6 text-bright mb-1" />;
+                          } else if (itemId === "kim_log") {
+                            itemLabel = "김정웅 로그";
+                            itemIcon = <FileText className="w-6 h-6 text-bright mb-1" />;
                           } else if (itemId === "Key_01") {
                             itemLabel = "사물함 열쇠";
                             itemIcon = <KeyIcon className="w-6 h-6 text-[#a0ff30] mb-1" />;
                           } else if (itemId === "kakao_log") {
-                            itemLabel = "카카오톡 대장";
+                            itemLabel = "PC통신 대화";
                             itemIcon = <FileText className="w-6 h-6 text-[#ffe030] mb-1" />;
                           } else if (itemId === "punch_card") {
                             itemLabel = "천공 카드";
@@ -2423,7 +2488,7 @@ export default function App() {
             <span className="text-bright font-black">
               [{actConfig.phaseLabel} | 공포도 {actConfig.fear} | LOOP_COUNT: {String(state.loopCount).padStart(3, '0')}]
             </span>
-            <span className="text-dim">Build: 08.12.97 // OPENCLO_PROJECT</span>
+            <span className="text-dim">Build: 12.12.97 // OPENCLO_PROJECT</span>
           </footer>
         </motion.div>
       )}
@@ -2537,6 +2602,17 @@ export default function App() {
           </div>
         )}
       </AnimatePresence>
+
+      {!state.ending && state.timeRemaining > 0 && finalPrompt === "farewell" && (
+        <FarewellPrompt
+          isProfessorMode={state.isProfessorMode}
+          onRemembered={() => reachEnding("A_LIBERATION")}
+          onClose={() => setFinalPrompt(null)}
+        />
+      )}
+      {!state.ending && state.timeRemaining > 0 && finalPrompt === "kill_switch" && (
+        <KillSwitchPrompt onPull={() => reachEnding("B_ESCAPE")} onClose={() => setFinalPrompt(null)} />
+      )}
 
       {/* CLUES NOTEPAD DRAWER MODAL */}
       <AnimatePresence>
