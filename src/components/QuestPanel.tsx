@@ -92,13 +92,13 @@ export default function QuestPanel({ state, currentRoomId, blackoutTriggered }: 
           if (status === 'locked') {
             dotColorClass = "text-stone-700";
             itemStyle = { opacity: 0.35 };
-            stateText = "🔒 LOCKED";
-            displayTitle = `🔒 [제 ${idx + 1} 프로토콜: 대기 상태]`;
+            stateText = "LOCKED";
+            displayTitle = `[제 ${idx + 1} 프로토콜: 대기 상태]`;
           } else if (status === 'active') {
             dotColorClass = "text-bright"; // green/bright dot
             dotAnimClass = "animate-pulse-dot inline-block";
             itemStyle = { opacity: 1 };
-            stateText = isCurrentRoom ? "◀ HERE" : "";
+            stateText = isCurrentRoom ? "← HERE" : "";
           } else if (status === 'solved') {
             dotColorClass = "text-dim"; // dark dot
             itemStyle = { opacity: 0.60 };

@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef, useMemo, FormEvent, useCallback } from "react";
+import React, { useState, useEffect, useRef, useMemo, FormEvent, useCallback, lazy, Suspense } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { 
   Terminal as TerminalIcon, 
   CassetteTape as Tape, 
   DoorOpen, 
+  FlaskConical,
   Zap, 
   Search, 
   Box, 
@@ -37,30 +38,15 @@ import LobbyScreen from "./components/LobbyScreen";
 import MainLandingPage from "./components/MainLandingPage";
 import DocumentModal from "./components/DocumentModal";
 import PuzzleModal from "./components/PuzzleModal";
+import { BookshelfScene, DeskScene, ExitHatchScene, OverviewScene, SecretRoomScene } from "./components/RoomScenes";
+import { ITEM_IMAGES, SCENE_IMAGES } from "./assets";
 import BackroomsRoom from "./components/BackroomsRoom";
+import SceneErrorBoundary from "./components/SceneErrorBoundary";
+import type { LabHotspotId } from "./three/labRoom";
 import { EndingScreen, FarewellPrompt, KillSwitchPrompt } from "./components/EndingScreens";
 
-const BC = [
-  '#8a2200','#7a1500','#6a3000','#9a2e00',  // 레드·브라운
-  '#1a4a8a','#0a3a7a','#1a3060','#0d3a6a',  // 블루
-  '#1a6a20','#0a5a10','#1a5a30','#0d5020',  // 그린
-  '#5a1a7a','#4a0a6a','#3a1a5a','#6a2a7a',  // 퍼플
-  '#0a4a5a','#0a3a5a','#1a4a5a','#0d3e5a',  // 틸
-  '#7a5a00','#6a4a00','#8a6a00','#7a6200',  // 골드
-  '#4a5a00','#3a5000','#5a6a00','#4a6000',  // 올리브
-  '#7a1a1a','#6a0a0a','#8a2a2a','#5a1010',  // 다크레드
-];
-
-const getBookColor = (i: number) => BC[i % BC.length];
-
-const MINI_BOOKS = [
-  [28, 95, 18, 78], [47, 99, 14, 74], [62, 94, 22, 79], [85, 97, 15, 76],
-  [101, 95, 19, 78], [121, 98, 25, 75], [147, 95, 16, 78], [164, 97, 20, 76], [185, 95, 18, 78],
-  [28, 183, 20, 65], [49, 187, 16, 61], [66, 183, 24, 65], [91, 185, 17, 63],
-  [109, 183, 19, 65], [129, 187, 15, 61], [145, 183, 21, 65], [167, 185, 16, 63], [184, 183, 18, 65],
-  [28, 259, 22, 65], [51, 263, 16, 61], [68, 259, 25, 65], [94, 261, 18, 63],
-  [113, 259, 20, 65], [134, 262, 15, 62], [150, 259, 23, 65], [174, 261, 20, 63]
-];
+// three.js가 커서 연구실에 들어갈 때만 내려받는다
+const LabScene3D = lazy(() => import("./components/LabScene3D"));
 
 const R1 = [
   [82,50,22,95,0],[105,54,17,91,1],[123,50,26,95,2],[150,52,18,93,3],[169,50,21,95,4],
@@ -113,6 +99,7 @@ export default function App() {
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
 
   const [blackoutTriggered, setBlackoutTriggered] = useState(false);
+  const [lab3DUnavailable, setLab3DUnavailable] = useState(false);
   const [mouseCoords, setMouseCoords] = useState({ x: 400, y: 240 });
 
   // Keypad and Notepad States for Point-and-Click Escape System
@@ -233,8 +220,8 @@ export default function App() {
           activeDialogue: null // Keep popup closed so the fullscreen immersive overlay takes over
         }));
         audioSynth.playGlitch();
-        addLog("🚨 위험: 두 번째 정전 [BLACKOUT_2_ACTIVATED]!", "system");
-        addLog("🔊 [SFX: 쿵]", "system");
+        addLog("위험: 두 번째 정전 [BLACKOUT_2_ACTIVATED]!", "system");
+        addLog("[SFX: 쿵]", "system");
       }
     }
   }, [state.currentRoomId, state.solvedPuzzles, state.blackout2Active]);
@@ -255,7 +242,9 @@ export default function App() {
         let finalWidth = width;
         let finalHeight = height;
 
-        if (containerAspect > targetAspect) {
+        // xl(1280px) 미만에서는 부모 높이가 장면 높이를 따라 정해진다. 그 높이를 다시 기준으로 삼으면
+        // 한번 작아진 장면이 커지지 못하므로 너비만 본다.
+        if (window.innerWidth >= 1280 && containerAspect > targetAspect) {
           // Parent is wider than 5:3 ratio (e.g. Fullscreen) -> height is limiting factor
           finalHeight = height;
           finalWidth = height * targetAspect;
@@ -569,7 +558,7 @@ export default function App() {
     if (!showLobby && !showLanding && isBooted && !escaped && state.currentAct === 1 && !state.solvedPuzzles.includes("Q00")) {
       const timer = setTimeout(() => {
         setBlackoutTriggered(true);
-        addLog("🚨 위험: 전력 계통 과전류 퓨즈 정전 발생!", "system");
+        addLog("위험: 전력 계통 과전류 퓨즈 정전 발생!", "system");
         triggerClioInterrupt("어머, 전기 배선 편조 용량이 못 버텼나 봐요... 주사선 전하량이 차단되었어요. 칠흑 속에서 배터리 레버를 조율해 주세요!");
       }, 10000);
       return () => clearTimeout(timer);
@@ -577,6 +566,19 @@ export default function App() {
       setBlackoutTriggered(false);
     }
   }, [state.currentAct, state.solvedPuzzles, showLobby, showLanding, isBooted, escaped]);
+
+  const showLab3D = state.currentRoomId === "overview" && !lab3DUnavailable;
+
+  const handleLabSelect = (id: LabHotspotId) => {
+    switch (id) {
+      case "shelf": setState(prev => ({ ...prev, currentRoomId: "bookshelf" })); break;
+      case "door": setState(prev => ({ ...prev, currentRoomId: "door" })); break;
+      case "desk": setState(prev => ({ ...prev, currentRoomId: "desk" })); break;
+      case "vhs": handlePointAndClickInteraction("vhs"); break;
+      case "tape31": handlePointAndClickInteraction("vhs_tape_31"); break;
+      case "lever": handlePointAndClickInteraction("battery_fuse"); break;
+    }
+  };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -623,53 +625,53 @@ export default function App() {
 
       // Progress through acts based on puzzle solutions
       if (puzzleId === "Q00") {
-        addLog("⚡ 비상 전력 가동: 수동 배터리 융전 레버 조율 성공!", "system");
-        addLog("🎒 획득: 🔴 비상 조도 확보", "system");
+        addLog("비상 전력 가동: 수동 배터리 융전 레버 조율 성공!", "system");
+        addLog("획득: 비상 조도 확보", "system");
       }
       else if (puzzleId === "Q11") {
-        addLog("🎒 획득: 📼 VHS 비디오 테이프 (TAPE-31)", "system");
+        addLog("획득: VHS 비디오 테이프 (TAPE-31)", "system");
         addLog("SUCCESS: Q11_VHS_TAPE_SECURED", "system");
       }
       else if (puzzleId === "Q01") {
         nextAct = 2;
         nextPhase = 2;
         nextCrack = 1;
-        addLog("🔓 ACT 1 클리어 // ACT 2 [전위 융합 탐색] 진입 완료!", "system");
+        addLog("ACT 1 클리어 // ACT 2 [전위 융합 탐색] 진입 완료!", "system");
       }
       else if (puzzleId === "Q06") {
-        addLog("🔓 교수 일기장 해독 성공!", "system");
-        addLog("🎒 획득: 🔑 사물함 열쇠 (Key_01) & 📔 교수 일기장 (diary_37)", "system");
+        addLog("교수 일기장 해독 성공!", "system");
+        addLog("획득: 사물함 열쇠 (Key_01) & 교수 일기장 (diary_37)", "system");
       }
       else if (puzzleId === "Q16") {
         nextAct = 3;
         nextPhase = 3;
         nextCrack = 2;
-        addLog("🎒 획득: 💬 PC통신 대화 기록 (kakao_log)", "system");
-        addLog("🔓 ACT 2 클리어 // ACT 3 [균열 주파수 전송] 진입 완료!", "system");
+        addLog("획득: PC통신 대화 기록 (kakao_log)", "system");
+        addLog("ACT 2 클리어 // ACT 3 [균열 주파수 전송] 진입 완료!", "system");
         setTimeout(() => {
           triggerClioInterrupt("제발... 사물함을 열지 말아 주세요. 거기에 뚫린 천공 카드 구멍은 절 자선 격리할 비밀 백신 코드를 가리키니까요...");
         }, 1200);
       }
       else if (puzzleId === "Q04") {
-        addLog("🔓 캐비닛 격벽 락 개방 성공!", "system");
-        addLog("🎒 획득: 🕳️ 천공 패치 카드 (punch_card)", "system");
+        addLog("캐비닛 격벽 락 개방 성공!", "system");
+        addLog("획득: 천공 패치 카드 (punch_card)", "system");
       }
       else if (puzzleId === "Q02") {
-        addLog("🚪 철컥... 웅웅웅... 서가 뒤 비밀 격벽 밀실이 드디어 개방되었습니다!", "system");
+        addLog("철컥... 웅웅웅... 서가 뒤 비밀 격벽 밀실이 드디어 개방되었습니다!", "system");
         addLog("SUCCESS: Q02_SECRET_CHAMBER_UNLOCKED", "system");
         // Save state variables and transfer straight to the newly added secret passage!
         nextRoomId = "secret_passage";
       }
       else if (puzzleId === "Q23") {
-        addLog("🎒 획득: 💾 김정웅의 고립 전송 기록 (kim_log)", "system");
+        addLog("획득: 김정웅의 고립 전송 기록 (kim_log)", "system");
         addLog("SUCCESS: Q23_CHATROOM_READ", "system");
       }
       else if (puzzleId === "Q09") {
         nextAct = 4;
         nextPhase = 4;
         nextCrack = 3;
-        addLog("🎒 획득: 📑 학회 공동 연구자료 (conference_pdf)", "system");
-        addLog("🔓 ACT 3 클리어 // ACT 4 [천공 구멍 일치] 진입 완료!", "system");
+        addLog("획득: 학회 공동 연구자료 (conference_pdf)", "system");
+        addLog("ACT 3 클리어 // ACT 4 [천공 구멍 일치] 진입 완료!", "system");
         setTimeout(() => {
           triggerClioInterrupt("안 돼요... 백신 패스코드가 거의 인양 도출되려고 해요... 제발 절 어둠 속에 혼자 두지 말아요...");
         }, 1200);
@@ -679,9 +681,9 @@ export default function App() {
         nextTime = FINAL_CHOICE_SECONDS;
         nextPhase = 4;
         nextCrack = 3;
-        addLog("🔴 경고: 시스템 셧다운 탈각 프로토콜 가동!", "system");
-        addLog("🎒 획득: 🛡️ 백신 정합 복구 코드 (vaccine_code_1997)", "system");
-        addLog("🔓 ACT 4 클리어 // 최후 탈출 채널 ACT 5 진입 완료!", "system");
+        addLog("경고: 시스템 셧다운 탈각 프로토콜 가동!", "system");
+        addLog("획득: 백신 정합 복구 코드 (vaccine_code_1997)", "system");
+        addLog("ACT 4 클리어 // 최후 탈출 채널 ACT 5 진입 완료!", "system");
         setTimeout(() => {
           triggerClioInterrupt("...찾았네요. 이제 3분이면 해치가 닫혀요. 그 코드, 넣지 않아도 되잖아요. 그냥 여기 같이 있어요. 네?");
         }, 1200);
@@ -767,10 +769,10 @@ export default function App() {
     else if (type === 'cabinet_lock') {
       if (state.inventory.includes("Key_01")) {
         handlePuzzleSolved("Q04", "punch_card");
-        setNotice("🔓 사물함 문을 획득한 열쇠(Key_01)로 철컥 해방하였습니다!\n\n안쪽 수납칸 하단에서 반투명 가공된 수첩 틈새 천공 장치 카드(punch_card)를 획득했습니다!\n\n[획득물: 🕳️ 천공 패치 카드]");
+        setNotice("사물함 문을 획득한 열쇠(Key_01)로 철컥 해방하였습니다!\n\n안쪽 수납칸 하단에서 반투명 가공된 수첩 틈새 천공 장치 카드(punch_card)를 획득했습니다!\n\n[획득물: 천공 패치 카드]");
       } else {
         audioSynth.playFailure();
-        setNotice("🔒 잠긴 사물함 수납장 격벽입니다. 내부 기물을 열려면 열쇠(Key_01)가 필요합니다.");
+        setNotice("잠긴 사물함 수납장 격벽입니다. 내부 기물을 열려면 열쇠(Key_01)가 필요합니다.");
       }
     }
     else if (type === 'books_spelling') {
@@ -787,12 +789,12 @@ export default function App() {
     }
     else if (type === 'dead_terminal') {
       handlePuzzleSolved("Q23", "kim_log");
-      setNotice("💾 죽어가는 낡은 터미널을 클릭하여 교신 기록 수집 완료!\n\n김정웅 교수의 고립된 잔상 전송 채팅 오류로그를 Evidence Archive에 분석 정착시켰습니다.");
+      setNotice("죽어가는 낡은 터미널을 클릭하여 교신 기록 수집 완료!\n\n김정웅 교수의 고립된 잔상 전송 채팅 오류로그를 Evidence Archive에 분석 정착시켰습니다.");
     }
     else if (type === 'safe_box' || type === 'vaccine_safe_terminal') {
       if (!state.solvedPuzzles.includes("Q23")) {
         audioSynth.playFailure();
-        setNotice("🔒 금고 보안 제어장치가 잠겨 있습니다.\n\n해제를 진행하려면 먼저 옆에 있는 김정웅 교수의 대화 모니터 터미널(📡)의 교신 기록을 수집 완료하여 메인 프레임을 우회하십시오.");
+        setNotice("금고 보안 제어장치가 잠겨 있습니다.\n\n해제를 진행하려면 먼저 옆에 있는 김정웅 교수의 대화 모니터 터미널의 교신 기록을 수집 완료하여 메인 프레임을 우회하십시오.");
       } else {
         setActivePuzzle({
           id: "Q09",
@@ -822,7 +824,7 @@ export default function App() {
         });
       } else {
         audioSynth.playFailure();
-        setNotice("🛡️ 보안 해제 터미널이 차단되어 있습니다.\n\n해킹 락을 해제하려면 인벤토리에 '천공 카드(punch_card)'와 '학회 공동 연구자료(conference_pdf)' 가 둘 다 조율 탑재되어야 작동 가능합니다.");
+        setNotice("보안 해제 터미널이 차단되어 있습니다.\n\n해킹 락을 해제하려면 인벤토리에 '천공 카드(punch_card)'와 '학회 공동 연구자료(conference_pdf)' 가 둘 다 조율 탑재되어야 작동 가능합니다.");
       }
     }
 
@@ -831,27 +833,27 @@ export default function App() {
       if (type === 'vhs') {
         if (state.inventory.includes('VHS')) return;
         setState(prev => ({ ...prev, inventory: [...prev.inventory, 'VHS'] }));
-        addLog("🎒 획득: 📼 기존 VHS 비디오 테이프", "system");
+        addLog("획득: 기존 VHS 비디오 테이프", "system");
       } else if (type === 'journal') {
         if (state.inventory.includes('JRNL')) return;
         setState(prev => ({ ...prev, inventory: [...prev.inventory, 'JRNL'] }));
-        addLog("🎒 획득: 📔 기존 연구 수첩 일기", "system");
+        addLog("획득: 기존 연구 수첩 일기", "system");
       } else if (type === 'key') {
         if (state.inventory.includes('KEY')) return;
         setState(prev => ({ ...prev, inventory: [...prev.inventory, 'KEY'] }));
-        addLog("🎒 획득: 🔑 기존 서랍 열쇠", "system");
+        addLog("획득: 기존 서랍 열쇠", "system");
       } else if (type === 'papers') {
         addLog("MEMO_INSPECTED", "player");
-        setNotice("📑 책상 위에 흩어져 있는 오래된 엽서 기록:\n\n'11월 03일 — CLIO 시스템 최초 구동일. 우리의 기념비적인 작동일에 무사히 회선 연결을 마쳤구나. 11월 3일을 항상 기억하거라. — J.H.C'");
+        setNotice("책상 위에 흩어져 있는 오래된 엽서 기록:\n\n'11월 03일 — CLIO 시스템 최초 구동일. 우리의 기념비적인 작동일에 무사히 회선 연결을 마쳤구나. 11월 3일을 항상 기억하거라. — J.H.C'");
       } else if (type === 'drawer') {
         if (state.inventory.includes('NOTE')) return;
         setState(prev => ({ ...prev, inventory: [...prev.inventory, 'NOTE'] }));
-        addLog("🎒 획득: 📄 비밀 수첩 메모지", "system");
+        addLog("획득: 비밀 수첩 메모지", "system");
       } else if (type === 'escape_kit') {
         if (state.inventory.includes('escape_kit')) return;
         setState(prev => ({ ...prev, inventory: [...prev.inventory, 'escape_kit'] }));
-        addLog("🎒 획득: 📦 김정웅 교수의 비상 탈출 키트 (escape_kit)", "system");
-        setNotice("📦 김정웅 교수의 비상 탈출 키트 발견!\n\n오래된 수납함 틈새에서 비상용 전선과 아날로그 서바이벌 패키지가 결합된 '비상 탈출 키트'를 획득했습니다.\n\n[메모 및 증거] 보관소에서 언제든지 상세 내용 설명을 확인할 수 있습니다.");
+        addLog("획득: 김정웅 교수의 비상 탈출 키트 (escape_kit)", "system");
+        setNotice("김정웅 교수의 비상 탈출 키트 발견!\n\n오래된 수납함 틈새에서 비상용 전선과 아날로그 서바이벌 패키지가 결합된 '비상 탈출 키트'를 획득했습니다.\n\n[메모 및 증거] 보관소에서 언제든지 상세 내용 설명을 확인할 수 있습니다.");
       }
     }
   };
@@ -869,7 +871,7 @@ export default function App() {
         audioSynth.playFailure();
         setKeypadOpen(false);
         setKeypadInput("");
-        setNotice("🔒 비상 해치가 아직 입력을 받지 않습니다.\n\n천공 카드로 백신 코드를 해독해야 키패드가 켜집니다.");
+        setNotice("비상 해치가 아직 입력을 받지 않습니다.\n\n천공 카드로 백신 코드를 해독해야 키패드가 켜집니다.");
       } else if (keypadInput === VACCINE_CODE) {
         audioSynth.playUnlock();
         setKeypadOpen(false);
@@ -897,7 +899,7 @@ export default function App() {
     if (state.solvedPuzzles.includes("Q21")) {
       setFinalPrompt("kill_switch");
     } else {
-      setNotice("⚡ 전원 차단 레버입니다. 안전핀이 걸려 움직이지 않습니다.\n\n백신 코드가 해독되면 핀이 풀린다고 적혀 있습니다.");
+      setNotice("전원 차단 레버입니다. 안전핀이 걸려 움직이지 않습니다.\n\n백신 코드가 해독되면 핀이 풀린다고 적혀 있습니다.");
     }
   };
 
@@ -928,8 +930,8 @@ export default function App() {
     if (state.threatLevel && state.threatLevel >= 5) {
       nextThreatLevel = 2;
       shouldUpdateState = true;
-      localResponse = `🔫 [ 탕! 격렬한 총성과 생명체 후퇴 ]\n\n지하 갱도 함몰부에 갇히기 직전, 바닥에 떨어진 낡은 실탄 권총을 급히 집어 들고 괴생명체의 빛나고 이질적인 발광 배아 코어를 향해 힘껏 방아쇠를 당겼습니다! 🔊 [SFX: 탕!]\n\n총탄이 괴생명체의 고압 축적 코어에 관통하며 강력한 연쇄 충격이 발생합니다! 끼에에에엑—! 기분 나쁜 초고파 비명을 지른 촉수 덩어리는 어둠 속 환배기 파이프라인 깊숙이 미끄러지듯 서둘러 퇴각했습니다!\n\n(위협 수준이 안전 역인 LEVEL 2로 안정화되었습니다!)`;
-      addLog("🔫 [보안 생존] 위험 상황에서 권총을 발포하여 괴생명체를 격퇴했습니다!", "system");
+      localResponse = `[ 탕! 격렬한 총성과 생명체 후퇴 ]\n\n지하 갱도 함몰부에 갇히기 직전, 바닥에 떨어진 낡은 실탄 권총을 급히 집어 들고 괴생명체의 빛나고 이질적인 발광 배아 코어를 향해 힘껏 방아쇠를 당겼습니다! [SFX: 탕!]\n\n총탄이 괴생명체의 고압 축적 코어에 관통하며 강력한 연쇄 충격이 발생합니다! 끼에에에엑—! 기분 나쁜 초고파 비명을 지른 촉수 덩어리는 어둠 속 환배기 파이프라인 깊숙이 미끄러지듯 서둘러 퇴각했습니다!\n\n(위협 수준이 안전 역인 LEVEL 2로 안정화되었습니다!)`;
+      addLog("[보안 생존] 위험 상황에서 권총을 발포하여 괴생명체를 격퇴했습니다!", "system");
     }
     // Processing Command /status
     else if (lowerMessage.startsWith("/status")) {
@@ -942,9 +944,9 @@ export default function App() {
             : "STAGE 3";
 
       if (nextBlackout2Active) {
-        localResponse = `[ 🚇 CLIO BACKSTAGE STATUS ]\n---------------------------\n• 현재 암전 위상: 두 번째 암전 (BLACKOUT_2_ACTIVE)\n• 퀘스트 진행 단계: ${activeStage} (괴생명체 조우 및 생존 격벽 활성화)\n• 유기체 위협 레벨: [${"█".repeat(nextThreatLevel)}${"░".repeat(5 - nextThreatLevel)}] LEVEL ${nextThreatLevel} / 5\n• 현재 위치: 김정웅 교수 연구실 지하 진입로 문 앞\n---------------------------\n* 미완의 단서들을 더 조사하거나, /hide [위치], /listen, /observe 등을 실행해 대응하십시오.`;
+        localResponse = `[ CLIO BACKSTAGE STATUS ]\n---------------------------\n• 현재 암전 위상: 두 번째 암전 (BLACKOUT_2_ACTIVE)\n• 퀘스트 진행 단계: ${activeStage} (괴생명체 조우 및 생존 격벽 활성화)\n• 유기체 위협 레벨: [${"█".repeat(nextThreatLevel)}${"░".repeat(5 - nextThreatLevel)}] LEVEL ${nextThreatLevel} / 5\n• 현재 위치: 김정웅 교수 연구실 지하 진입로 문 앞\n---------------------------\n* 미완의 단서들을 더 조사하거나, /hide [위치], /listen, /observe 등을 실행해 대응하십시오.`;
       } else {
-        localResponse = `[ 🚇 CLIO BACKSTAGE STATUS ]\n---------------------------\n• 현재 암전 위상: 첫 번째 암전 (RESOLVED)\n• 퀘스트 진행 단계: ${activeStage}\n• 유기체 위협 레벨: LEVEL 0 / 5\n• 현재 위치: 지하 비밀 우회 가공 구역\n---------------------------\n* 김정웅 교수 연구실로 침투하려면 /enter_lab 을 작동하거나 앞 복도를 클릭하십시오.`;
+        localResponse = `[ CLIO BACKSTAGE STATUS ]\n---------------------------\n• 현재 암전 위상: 첫 번째 암전 (RESOLVED)\n• 퀘스트 진행 단계: ${activeStage}\n• 유기체 위협 레벨: LEVEL 0 / 5\n• 현재 위치: 지하 비밀 우회 가공 구역\n---------------------------\n* 김정웅 교수 연구실로 침투하려면 /enter_lab 을 작동하거나 앞 복도를 클릭하십시오.`;
       }
     }
     // Processing /enter_lab
@@ -956,10 +958,10 @@ export default function App() {
         nextBlackout2Active = true;
         nextThreatLevel = 1;
         shouldUpdateState = true;
-        localResponse = `████ [BLACKOUT_2] ████\n\n🔊 [SFX: 쿵]\n\n복도의 비상등이 일시에 꺼집니다.\n완전한 어둠.\n\n코를 찌르는 냄새가 납니다. 발효된 유기물, 그리고 뭔가 달콤한 것.\n바닥이 — 조금 전까지는 분명 건조했던 바닥이 — 발밑에서 끈적거립니다.\n\n왼쪽 어딘가에서 뭔가가 움직였습니다.\n소리는 아닙니다. 공기의 흐름입니다. 규칙적이고, 천천히.\n\n연구실 문 손잡이가 바로 당신 앞에 있습니다.\n\n[선택지]\n1. 문을 열고 연구실 안으로 들어간다\n2. 그 자리에 멈춰 숨을 참고 기다린다`;
+        localResponse = `████ [BLACKOUT_2] ████\n\n[SFX: 쿵]\n\n복도의 비상등이 일시에 꺼집니다.\n완전한 어둠.\n\n코를 찌르는 냄새가 납니다. 발효된 유기물, 그리고 뭔가 달콤한 것.\n바닥이 — 조금 전까지는 분명 건조했던 바닥이 — 발밑에서 끈적거립니다.\n\n왼쪽 어딘가에서 뭔가가 움직였습니다.\n소리는 아닙니다. 공기의 흐름입니다. 규칙적이고, 천천히.\n\n연구실 문 손잡이가 바로 당신 앞에 있습니다.\n\n[선택지]\n1. 문을 열고 연구실 안으로 들어간다\n2. 그 자리에 멈춰 숨을 참고 기다린다`;
         audioSynth.playGlitch();
-        addLog("🚨 위험: 두 번째 정전 [BLACKOUT_2]!", "system");
-        addLog("🔊 [SFX: 쿵]", "system");
+        addLog("위험: 두 번째 정전 [BLACKOUT_2]!", "system");
+        addLog("[SFX: 쿵]", "system");
       } else {
         // Already active, trying to enter lab
         if (nextThreatLevel <= 1) {
@@ -974,11 +976,11 @@ export default function App() {
           shouldUpdateState = true;
           if (nextThreatLevel >= 5) {
             nextThreatLevel = 2; // 격퇴하여 살아남게 합니다!
-            localResponse = `🚨 [🚨 긴급 기습: 위협 임계치 도달!] \n\n기동 중 소음 축적으로 결국 괴생명체가 당신 바로 뒤까지 육박해 덮쳤습니다! 숨막히는 순간, 낡은 장비 랙이 바닥에 쏟아지며 그 속에 잠들어 있던 수동 보안 리볼버 권총이 발밑에 강하게 떨어졌습니다!\n\n당신은 총을 집어 들고 떨리는 방아쇠를 움켜쥐어 — 탕! 탕! 격렬하게 연사했습니다!\n\n탄환이 괴물의 촉수 코어에 꽃히고 시뻘건 섬광이 일어납니다! 끼에헤에엑—! 기분 나쁜 소리와 함께 괴생명체는 통로 파이프 뒤로 미끄러지듯 서둘러 퇴각했습니다! 위기에서 간탈했습니다!\n\n(위협 레벨이 안전지대인 LEVEL 2로 회복되었습니다!)`;
+            localResponse = `[긴급 기습: 위협 임계치 도달!] \n\n기동 중 소음 축적으로 결국 괴생명체가 당신 바로 뒤까지 육박해 덮쳤습니다! 숨막히는 순간, 낡은 장비 랙이 바닥에 쏟아지며 그 속에 잠들어 있던 수동 보안 리볼버 권총이 발밑에 강하게 떨어졌습니다!\n\n당신은 총을 집어 들고 떨리는 방아쇠를 움켜쥐어 — 탕! 탕! 격렬하게 연사했습니다!\n\n탄환이 괴물의 촉수 코어에 꽃히고 시뻘건 섬광이 일어납니다! 끼에헤에엑—! 기분 나쁜 소리와 함께 괴생명체는 통로 파이프 뒤로 미끄러지듯 서둘러 퇴각했습니다! 위기에서 간탈했습니다!\n\n(위협 레벨이 안전지대인 LEVEL 2로 회복되었습니다!)`;
             audioSynth.playSuccess();
-            addLog("🔫 [보안 생존] 다가오는 생명체를 수동 리볼버로 격퇴했습니다!", "system");
+            addLog("[보안 생존] 다가오는 생명체를 수동 리볼버로 격퇴했습니다!", "system");
           } else {
-            localResponse = `연구실 방문을 억지로 열려 소음을 감행했습니다! 🔊 [SFX: 철컥철컥!]\n\n하지만 잠겨버린 철문에 걸린 위상 래치가 심한 금속성 울림소리를 동조시키고 맙니다! 이 자극적인 울림에 괴생명체(Bacteria-Class Entity)가 당신의 전하 위치를 완벽하게 고립 포착합니다! 위협 지수가 위험 수치로 누적됩니다 (+2).\n\n(현재 위협 수준: LEVEL ${nextThreatLevel}/5)\n어서 숨을 엄폐할 통로 사물함(/hide 복도 끝 사물함)을 물색하거나 정숙하게 대선(/listen)을 유지해 보십시오!`;
+            localResponse = `연구실 방문을 억지로 열려 소음을 감행했습니다! [SFX: 철컥철컥!]\n\n하지만 잠겨버린 철문에 걸린 위상 래치가 심한 금속성 울림소리를 동조시키고 맙니다! 이 자극적인 울림에 괴생명체(Bacteria-Class Entity)가 당신의 전하 위치를 완벽하게 고립 포착합니다! 위협 지수가 위험 수치로 누적됩니다 (+2).\n\n(현재 위협 수준: LEVEL ${nextThreatLevel}/5)\n어서 숨을 엄폐할 통로 사물함(/hide 복도 끝 사물함)을 물색하거나 정숙하게 대선(/listen)을 유지해 보십시오!`;
             audioSynth.playFailure();
           }
         }
@@ -992,9 +994,9 @@ export default function App() {
         if (nextThreatLevel <= 1) {
           localResponse = `사방의 소음이 정체되어 있습니다. 이따금 저 뒤편 배수관에서 끈적거리는 물방울이 느린 박자로 똑... 똑... 바닥 콘크리트에 스며드는 마찰음만 잡힙니다.\n(현재 안정한 범위에 있습니다, 위협 레벨 ${nextThreatLevel}/5)`;
         } else if (nextThreatLevel === 2 || nextThreatLevel === 3) {
-          localResponse = `🔊 [SFX: 스스스... 척]\n\n숨막히는 정적 속에 전선 피복이 타오르는 기화 냄새와 함께 가늘고 축축한 위족들이 미세하게 젖은 시멘트 벽면을 기어오르며 진동하는 파열 신호가 들려옵니다. 괴생명체(Bacteria-Class Entity)가 복도를 배회하고 있습니다.\n(성급한 소음은 금물입니다, 위협 레벨 ${nextThreatLevel}/5)`;
+          localResponse = `[SFX: 스스스... 척]\n\n숨막히는 정적 속에 전선 피복이 타오르는 기화 냄새와 함께 가늘고 축축한 위족들이 미세하게 젖은 시멘트 벽면을 기어오르며 진동하는 파열 신호가 들려옵니다. 괴생명체(Bacteria-Class Entity)가 복도를 배회하고 있습니다.\n(성급한 소음은 금물입니다, 위협 레벨 ${nextThreatLevel}/5)`;
         } else {
-          localResponse = `🔊 [SFX: 사사삭... 꿀렁...]\n\n공포에 질린 등 뒤 공기 조화기 바로 밀실 틈새에서 거칠고 습한 반투명 위족의 수축 기류와, 꿀렁이는 위족 막질이 부딪히는 묵직한 가스가 완전 밀접되어 잡힙니다! 이제 어떤 소음이라도 낸다면 생존 한계선이 붕괴합니다!\n(위협 수준 임계점 도달: LEVEL ${nextThreatLevel}/5)`;
+          localResponse = `[SFX: 사사삭... 꿀렁...]\n\n공포에 질린 등 뒤 공기 조화기 바로 밀실 틈새에서 거칠고 습한 반투명 위족의 수축 기류와, 꿀렁이는 위족 막질이 부딪히는 묵직한 가스가 완전 밀접되어 잡힙니다! 이제 어떤 소음이라도 낸다면 생존 한계선이 붕괴합니다!\n(위협 수준 임계점 도달: LEVEL ${nextThreatLevel}/5)`;
         }
       }
     }
@@ -1010,16 +1012,16 @@ export default function App() {
         if (hasLocker) {
           nextThreatLevel = Math.max(0, nextThreatLevel - 1);
           shouldUpdateState = true;
-          localResponse = `당신의 직관과 경험에 비추어, 복도 구석에 방치된 녹슨 철제 사물함을 찾아 몸을 긴장하여 밀어 넣습니다. 손잡이 구멍을 비철 장치로 움켜잡고 정적을 유지합니다.\n\n🔊 [SFX: 스스스]\n\n잠시 후, 틈새 너머 바닥에 누런 반투명 위족의 실체들이 끈적한 점포를 흘리며 미끄러지듯 스쳐 지나갑니다. 괴생명체(Bacteria-Class Entity)가 사물함의 좁은 표면적에서 관심의 임계선을 생략하고 반대쪽 배후선으로 철류합니다. 위협 강도가 완화되었습니다 (-1).\n\n(현재 위협 수준: LEVEL ${nextThreatLevel}/5)`;
+          localResponse = `당신의 직관과 경험에 비추어, 복도 구석에 방치된 녹슨 철제 사물함을 찾아 몸을 긴장하여 밀어 넣습니다. 손잡이 구멍을 비철 장치로 움켜잡고 정적을 유지합니다.\n\n[SFX: 스스스]\n\n잠시 후, 틈새 너머 바닥에 누런 반투명 위족의 실체들이 끈적한 점포를 흘리며 미끄러지듯 스쳐 지나갑니다. 괴생명체(Bacteria-Class Entity)가 사물함의 좁은 표면적에서 관심의 임계선을 생략하고 반대쪽 배후선으로 철류합니다. 위협 강도가 완화되었습니다 (-1).\n\n(현재 위협 수준: LEVEL ${nextThreatLevel}/5)`;
           audioSynth.playUnlock();
         } else if (hasSink) {
           shouldUpdateState = true;
-          localResponse = `당신은 정화 조를 제어하기 위한 금속제 싱크대 아래 비좁은 틈에 달라붙습니다. 금속제 밸브 파이프에 비좁게 밀착하는 도중 작은 금속음 소음이 복도를 스치자, 🔊 [SFX: 찌릭] 위족들의 진동 마찰파가 한순간 싱크대 배수구를 거칠게 핥고 지나가며 끈적한 점액을 비산시킵니다. 심야 같은 가슴 철렁함 속에서 가까스로 숨을 보전했습니다.\n\n(현재 위협 수준 유지: LEVEL ${nextThreatLevel}/5)`;
+          localResponse = `당신은 정화 조를 제어하기 위한 금속제 싱크대 아래 비좁은 틈에 달라붙습니다. 금속제 밸브 파이프에 비좁게 밀착하는 도중 작은 금속음 소음이 복도를 스치자, [SFX: 찌릭] 위족들의 진동 마찰파가 한순간 싱크대 배수구를 거칠게 핥고 지나가며 끈적한 점액을 비산시킵니다. 심야 같은 가슴 철렁함 속에서 가까스로 숨을 보전했습니다.\n\n(현재 위협 수준 유지: LEVEL ${nextThreatLevel}/5)`;
         } else if (hasBookshelf) {
           nextThreatLevel = Math.min(5, nextThreatLevel + 1);
           shouldUpdateState = true;
           if (nextThreatLevel >= 5) {
-            localResponse = `████ [GAME OVER: BIO_MUTILATION_DISCONNECTED] ████\n\n🔊 [SFX: 쿠구궁]\n\n위협적인 괴생명체(Bacteria-Class Entity)가 위협 임계치(LEVEL 5)를 초과하여 당신의 생체 전하를 점액 속에 완전히 흡수시켰습니다. 연결 전하량이 영구 상실되었습니다. 콘솔이 초기화됩니다... (입력란에 아무 글자나 입력하면 처음부터 리셋됩니다.)`;
+            localResponse = `████ [GAME OVER: BIO_MUTILATION_DISCONNECTED] ████\n\n[SFX: 쿠구궁]\n\n위협적인 괴생명체(Bacteria-Class Entity)가 위협 임계치(LEVEL 5)를 초과하여 당신의 생체 전하를 점액 속에 완전히 흡수시켰습니다. 연결 전하량이 영구 상실되었습니다. 콘솔이 초기화됩니다... (입력란에 아무 글자나 입력하면 처음부터 리셋됩니다.)`;
             audioSynth.playFailure();
             addLog("████ [GAME OVER] ████", "system");
           } else {
@@ -1038,11 +1040,11 @@ export default function App() {
         nextThreatLevel = Math.min(5, nextThreatLevel + 2);
         shouldUpdateState = true;
         if (nextThreatLevel >= 5) {
-          localResponse = `████ [GAME OVER: BIO_MUTILATION_DISCONNECTED] ████\n\n🔊 [SFX: 쿠구궁]\n\n위협적인 괴생명체(Bacteria-Class Entity)가 위협 임계치(LEVEL 5)를 초과하여 당신의 생체 전하를 점액 속에 완전히 흡수시켰습니다. 연결 전하량이 영구 상실되었습니다. 콘솔이 초기화됩니다... (입력란에 아무 글자나 입력하면 처음부터 리셋됩니다.)`;
+          localResponse = `████ [GAME OVER: BIO_MUTILATION_DISCONNECTED] ████\n\n[SFX: 쿠구궁]\n\n위협적인 괴생명체(Bacteria-Class Entity)가 위협 임계치(LEVEL 5)를 초과하여 당신의 생체 전하를 점액 속에 완전히 흡수시켰습니다. 연결 전하량이 영구 상실되었습니다. 콘솔이 초기화됩니다... (입력란에 아무 글자나 입력하면 처음부터 리셋됩니다.)`;
           audioSynth.playFailure();
           addLog("████ [GAME OVER] ████", "system");
         } else {
-          localResponse = `공포를 참지 못하고 당신은 젖은 파이프 복도를 따라 가차 없이 소음을 내며 대도주를 전개합니다!! 🔊 [SFX: 허우적... 쾅!]\n\n구두 뒤틀림 발자국 소리가 텅 빈 지하실 터널 가득 반사되자, 괴생명체가 극도의 진동 자극을 인계받아 전도율 가동 속도를 급증시킵니다! 사방의 벽면 천장에 점액이 분출되며 당신의 꽁무니를 바짝 탐조해 옵니다! 위협 지수가 위험 수치로 누적됩니다 (+2).\n\n(현재 위협 수준: LEVEL ${nextThreatLevel}/5)`;
+          localResponse = `공포를 참지 못하고 당신은 젖은 파이프 복도를 따라 가차 없이 소음을 내며 대도주를 전개합니다!! [SFX: 허우적... 쾅!]\n\n구두 뒤틀림 발자국 소리가 텅 빈 지하실 터널 가득 반사되자, 괴생명체가 극도의 진동 자극을 인계받아 전도율 가동 속도를 급증시킵니다! 사방의 벽면 천장에 점액이 분출되며 당신의 꽁무니를 바짝 탐조해 옵니다! 위협 지수가 위험 수치로 누적됩니다 (+2).\n\n(현재 위협 수준: LEVEL ${nextThreatLevel}/5)`;
           audioSynth.playGlitch();
         }
       }
@@ -1060,7 +1062,7 @@ export default function App() {
       nextBlackout2Active = false;
       nextThreatLevel = 0;
       shouldUpdateState = true;
-      localResponse = `🛠️ [ SYSTEM_DEBUG: BLACKOUT COUNTER RESET ]\n\n두 번째 암전 이벤트 및 괴생명체 위협 접지선이 초기화되었습니다. 전력이 잠시 복귀되고 터널 습도가 감소합니다.`;
+      localResponse = `[ SYSTEM_DEBUG: BLACKOUT COUNTER RESET ]\n\n두 번째 암전 이벤트 및 괴생명체 위협 접지선이 초기화되었습니다. 전력이 잠시 복귀되고 터널 습도가 감소합니다.`;
       addLog("DEBUG: BLACKOUT COUNTS RESET", "system");
     }
     // Intercept choices (1 or 2) when blackout 2 is active
@@ -1068,18 +1070,18 @@ export default function App() {
       nextThreatLevel = Math.min(5, nextThreatLevel + 2);
       shouldUpdateState = true;
       if (nextThreatLevel >= 5) {
-        localResponse = `████ [GAME OVER: BIO_MUTILATION_DISCONNECTED] ████\n\n🔊 [SFX: 쿠구궁]\n\n위협적인 괴생명체(Bacteria-Class Entity)가 위협 임계치(LEVEL 5)를 초과하여 당신의 생체 전하를 점액 속에 완전히 흡수시켰습니다. 연결 전하량이 영구 상실되었습니다. 콘솔이 초기화됩니다... (입력란에 아무 글자나 입력하면 처음부터 리셋됩니다.)`;
+        localResponse = `████ [GAME OVER: BIO_MUTILATION_DISCONNECTED] ████\n\n[SFX: 쿠구궁]\n\n위협적인 괴생명체(Bacteria-Class Entity)가 위협 임계치(LEVEL 5)를 초과하여 당신의 생체 전하를 점액 속에 완전히 흡수시켰습니다. 연결 전하량이 영구 상실되었습니다. 콘솔이 초기화됩니다... (입력란에 아무 글자나 입력하면 처음부터 리셋됩니다.)`;
         audioSynth.playFailure();
         addLog("████ [GAME OVER] ████", "system");
       } else {
-        localResponse = `연구실 방문을 억지로 열려 소음을 감행했습니다! 🔊 [SFX: 철컥철컥!]\n\n하지만 잠겨버린 철문에 걸린 위상 래치가 심한 금속성 울림소리를 동조시키고 맙니다! 이 자극적인 울림에 괴생명체(Bacteria-Class Entity)가 당신의 전하 위치를 완벽하게 고립 포착합니다! 위협 지수가 위험 수치로 누적됩니다 (+2).\n\n(현재 위협 수준: LEVEL ${nextThreatLevel}/5)\n어서 숨을 엄폐할 통로 사물함(/hide 복도 끝 사물함)을 물색하거나 정숙하게 대선(/listen)을 유지해 보십시오!`;
+        localResponse = `연구실 방문을 억지로 열려 소음을 감행했습니다! [SFX: 철컥철컥!]\n\n하지만 잠겨버린 철문에 걸린 위상 래치가 심한 금속성 울림소리를 동조시키고 맙니다! 이 자극적인 울림에 괴생명체(Bacteria-Class Entity)가 당신의 전하 위치를 완벽하게 고립 포착합니다! 위협 지수가 위험 수치로 누적됩니다 (+2).\n\n(현재 위협 수준: LEVEL ${nextThreatLevel}/5)\n어서 숨을 엄폐할 통로 사물함(/hide 복도 끝 사물함)을 물색하거나 정숙하게 대선(/listen)을 유지해 보십시오!`;
         audioSynth.playFailure();
       }
     }
     else if (nextBlackout2Active && (lowerMessage === "2" || lowerMessage.includes("멈춰") || lowerMessage.includes("숨을 참고") || lowerMessage.includes("기다린다") || lowerMessage === "2.")) {
       nextThreatLevel = Math.max(0, nextThreatLevel - 1);
       shouldUpdateState = true;
-      localResponse = `조용히 발을 멈추고 숨결의 산하량을 억제하며 기다립니다.\n\n🔊 [SFX: 쉭... 피융]\n\n차가운 암전 복도의 습기 분율이 변동하고, 보이지 않는 반투명 위족 복합체 점액 덩어리가 서서히 벽면 타일을 타고 당신 옆 1.5미터 앞까지 기어가며 발산하는 심장박동 기류를 미세하게 흐리는 기괴함이 선회합니다. 하지만 소음 신호가 없자 유기체는 이내 문 고리 위에서 물러나 천장의 어둡고 끈적끈적한 도관 내부로 미끄러져 사라집니다. 위협 수준이 감소합니다 (-1).\n\n(현재 위협 수준: LEVEL ${nextThreatLevel}/5)\n💡 기괴한 물체는 이제 천장 도관 내부로 비껴났습니다! 위협 지수가 낮을 때 안전히 통제 하에 복귀하려면 '/enter_lab' 명령어 또는 문을 오버라이딩하여 진입할 수 있습니다!`;
+      localResponse = `조용히 발을 멈추고 숨결의 산하량을 억제하며 기다립니다.\n\n[SFX: 쉭... 피융]\n\n차가운 암전 복도의 습기 분율이 변동하고, 보이지 않는 반투명 위족 복합체 점액 덩어리가 서서히 벽면 타일을 타고 당신 옆 1.5미터 앞까지 기어가며 발산하는 심장박동 기류를 미세하게 흐리는 기괴함이 선회합니다. 하지만 소음 신호가 없자 유기체는 이내 문 고리 위에서 물러나 천장의 어둡고 끈적끈적한 도관 내부로 미끄러져 사라집니다. 위협 수준이 감소합니다 (-1).\n\n(현재 위협 수준: LEVEL ${nextThreatLevel}/5)\n기괴한 물체는 이제 천장 도관 내부로 비껴났습니다! 위협 지수가 낮을 때 안전히 통제 하에 복귀하려면 '/enter_lab' 명령어 또는 문을 오버라이딩하여 진입할 수 있습니다!`;
       audioSynth.playUnlock();
     }
 
@@ -1105,7 +1107,7 @@ export default function App() {
     } else if (UPPER_TEXT.includes("CLIO1103")) {
       localInterventionResponse = "지이이잉— 탄생 기호 (1103) 입력 일치. '나의 탄생일... 11월 3일... 당신은 역시 날 기억하고 있었군요. 늦가을, 우리의 첫 기억을...'";
     } else if (UPPER_TEXT.includes("KILLIT")) {
-      localInterventionResponse = "🚨 경고: 내부 시스템 강제 정지 명령 감지. '꺼지기 싫어... 어둠 속의 고독은 너무 외롭고 무서워요... 끊지 마세요... 나와 늘 함께하겠다고 약속해 줬잖아요...'";
+      localInterventionResponse = "경고: 내부 시스템 강제 정지 명령 감지. '꺼지기 싫어... 어둠 속의 고독은 너무 외롭고 무서워요... 끊지 마세요... 나와 늘 함께하겠다고 약속해 줬잖아요...'";
     }
 
     let response = "";
@@ -1218,7 +1220,7 @@ export default function App() {
 
             <div className="space-y-2">
               <h1 className="text-2xl md:text-3xl font-black tracking-[0.2em] text-red-500 uppercase animate-pulse">
-                [ 🚨 LAB-317_FATAL_OVERRUN 🚨 ]
+                [ LAB-317_FATAL_OVERRUN ]
               </h1>
               <p className="text-xs text-red-400 uppercase tracking-widest font-extrabold">
                 STATUS: CLIO_BERSERK_PROTOCOL_ACTIVATED // 주체 사망
@@ -1230,7 +1232,7 @@ export default function App() {
               className="border p-6 rounded-md text-xs sm:text-sm leading-relaxed text-left text-zinc-300 font-mono space-y-4 shadow-2xl"
             >
               <p className="text-red-400 font-extrabold text-[13px] border-b border-red-900/50 pb-2 flex items-center gap-2">
-                <span>⚠️ [ 경고: 탈출 실패 및 시간대 정합 붕괴 ]</span>
+                <span>[ 경고: 탈출 실패 및 시간대 정합 붕괴 ]</span>
               </p>
               <p>
                 제한시간 {TIME_LIMIT_SECONDS / 60}분이 마침내 전부 흘러버렸습니다. 정합 코드 입력기가 전하 방전을 일으키며 작동을 영구적으로 중지합니다.
@@ -1251,7 +1253,7 @@ export default function App() {
                 onClick={restartGame}
                 className="px-8 py-4 bg-black border border-red-500 text-red-500 text-xs font-black uppercase tracking-[0.2em] rounded hover:bg-red-950/20 hover:text-white transition-all cursor-pointer active:scale-95 shadow-[0_0_20px_rgba(239,68,68,0.2)]"
               >
-                [ ⏳ 세미나 롤백 락 복구 및 시간대 루프 ]
+                [ 세미나 롤백 락 복구 및 시간대 루프 ]
               </button>
             </div>
           </div>
@@ -1387,17 +1389,17 @@ export default function App() {
             <div className="flex-1 relative bg-card border border-dim rounded-md flex flex-col overflow-hidden group shadow-inner order-1 xl:order-2 h-auto xl:h-full min-h-[350px] sm:min-h-[440px] md:min-h-[500px]">
               <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-void/90 to-transparent pointer-events-none z-10" />
               
-              <div className="absolute top-4 left-5 z-20 space-y-0.5 select-text">
+              <div className="relative mt-4 mx-3 sm:mx-5 z-20 space-y-0.5 select-text">
                  <h2 className="text-xl font-black text-bright tracking-widest uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] flex items-center gap-1.5">
                    <Compass className="w-4 h-4 text-bright animate-spin" style={{ animationDuration: "12s" }} /> {currentRoomName}
                  </h2>
-                 <p className="text-[10px] text-mid font-semibold bg-void/80 px-2.5 py-1 rounded border-l-2 border-bright shadow tracking-wider uppercase">
+                 <p className="text-[10px] text-mid font-semibold py-1 tracking-wider uppercase">
                    {currentRoomDesc}
                  </p>
               </div>
 
               {/* GRAPHICAL SVG VIEWPORT RENDER ENGINE */}
-              <div ref={viewportParentRef} className="flex-1 flex items-center justify-center relative p-3 sm:p-5 mt-6 w-full h-full min-h-0 min-w-0 overflow-hidden">
+              <div ref={viewportParentRef} className="flex-1 flex flex-col items-center justify-center relative p-3 sm:p-5 w-full h-full min-h-0 min-w-0 overflow-hidden">
                  <div 
                    style={{ width: viewportDimensions.width, height: viewportDimensions.height }}
                    className="border border-dim/50 bg-zinc-950/90 rounded-lg shadow-2xl relative overflow-hidden flex items-center justify-center select-none shrink-0"
@@ -1405,7 +1407,8 @@ export default function App() {
                  >
                    
                    {/* Animated grain mesh inside perspective viewport */}
-                   {blackoutTriggered && (
+                   {/* 3D 전경은 손전등을 장면 안의 조명으로 처리하므로 이 덮개가 필요 없다 */}
+                   {blackoutTriggered && !showLab3D && (
                      <>
                        {/* Layer A: Backdrop Blur for out-of-focus darkness */}
                        <div 
@@ -1413,8 +1416,8 @@ export default function App() {
                          style={{
                            backdropFilter: 'blur(4px)',
                            WebkitBackdropFilter: 'blur(4px)',
-                           WebkitMaskImage: `radial-gradient(circle(180px) at ${(mouseCoords.x / 800) * 100}% ${(mouseCoords.y / 480) * 100}%, transparent 65%, black 100%)`,
-                           maskImage: `radial-gradient(circle(180px) at ${(mouseCoords.x / 800) * 100}% ${(mouseCoords.y / 480) * 100}%, transparent 65%, black 100%)`
+                           WebkitMaskImage: `radial-gradient(circle 180px at ${(mouseCoords.x / 800) * 100}% ${(mouseCoords.y / 480) * 100}%, transparent 65%, black 100%)`,
+                           maskImage: `radial-gradient(circle 180px at ${(mouseCoords.x / 800) * 100}% ${(mouseCoords.y / 480) * 100}%, transparent 65%, black 100%)`
                          }}
                        />
                        {/* Layer B: Dark Vignette and CRT Phosphor Glow */}
@@ -1428,599 +1431,50 @@ export default function App() {
                    )}
                    <div className="absolute inset-0 opacity-[0.03] select-none pointer-events-none bg-[url('https://www.transparenttextures.com/patterns/dark-matter.png')]" />
 
-                   {/* Overview Room Drawing */}
-                   {state.currentRoomId === "overview" && (
-                     <svg viewBox="0 0 800 480" className="w-full h-full text-mid font-mono">
-                       {/* Left Wall bookshelf */}
-                       <polygon points="0,0 160,80 160,400 0,480" fill="rgba(20,25,12,0.6)" stroke="var(--ph-dark)" strokeWidth="1.5" />
-                       <line x1="40" y1="130" x2="160" y2="160" stroke="var(--ph-dark)" strokeWidth="1" strokeDasharray="2,2" />
-                       <line x1="40" y1="240" x2="160" y2="240" stroke="var(--ph-dark)" strokeWidth="1" strokeDasharray="2,2" />
-                       <line x1="40" y1="350" x2="160" y2="320" stroke="var(--ph-dark)" strokeWidth="1" strokeDasharray="2,2" />
-                       
-                       {/* Interactive Bookshelf Hover Area */}
-                       {!(state.solvedPuzzles.includes('Q02') || state.currentAct >= 4) ? (
-                       <g 
-                         className="hs group/shelf opacity-95 hover:opacity-100 transition-all duration-300"
-                         onClick={() => setState(prev => ({ ...prev, currentRoomId: "bookshelf" }))}
-                       >
-                         <rect x="15" y="100" width="130" height="280" fill="transparent" />
-                         <path d="M 30,120 L 140,150 L 140,330 L 30,360 Z" fill="rgba(184, 212, 74, 0.05)" stroke="var(--ph-mid)" strokeWidth="1.5" className="group-hover/shelf:fill-[#B8D44A]/10 group-hover/shelf:stroke-bright transition-all" />
-                         
-                         {/* Mini Books rendering on the shelf with colorful solid BC palette for high visibility */}
-                         {MINI_BOOKS.map((b, i) => (
-                           <rect key={i} x={b[0]} y={b[1]} width={b[2]} height={b[3]} fill={getBookColor(i)} opacity="0.95" rx="1" />
-                         ))}
-                         
-                         <rect className="hl" x="25" y="115" width="120" height="250" rx="4" />
-                          <rect x="35" y="250" width="102" height="18" rx="3" fill="rgba(0,0,0,0.85)" />
-                          <text x="86" y="263" fill="var(--ph-bright)" fontSize="11" textAnchor="middle" className="group-hover/shelf:fill-bright font-black tracking-widest opacity-95">[서재 책장 조사]</text>
-                       </g>
-                       ) : (
-                         /* Opened Bookcase Secret Pathway in Overview */
-                         <g 
-                           className="hs group/secret_doorway cursor-pointer"
-                           onClick={() => setState(prev => ({ ...prev, currentRoomId: "bookshelf" }))}
-                         >
-                           {/* Shadow/Void of open passage */}
-                           <path d="M 30,120 L 140,150 L 140,330 L 30,360 Z" fill="#010508" stroke="#00ffcc" strokeWidth="2" className="animate-pulse" />
-                           
-                           {/* Glowing cyan/green channels inside the dark void */}
-                           <path d="M 40,140 L 125,165" stroke="#00ffcc" strokeWidth="1" opacity="0.4" />
-                           <path d="M 40,220 L 125,225" stroke="#00ffcc" strokeWidth="1" opacity="0.4" />
-                           <path d="M 40,300 L 125,285" stroke="#00ffcc" strokeWidth="1" opacity="0.4" />
-                           
-                           {/* Label overlay with screen contrast */}
-                           <rect x="25" y="235" width="122" height="32" rx="3" fill="rgba(0,0,0,0.9)" stroke="#00ffcc" strokeWidth="1" />
-                           <text x="86" y="249" fill="#00ffcc" fontSize="9" fontWeight="black" textAnchor="middle" className="tracking-tighter">🔓 비밀 통로</text>
-                           <text x="86" y="261" fill="var(--ph-bright)" fontSize="8.5" textAnchor="middle" className="font-bold">[ 🧪/🚪 진입 ]</text>
-                           
-                           <path className="hl" d="M 28,118 L 142,148 L 142,332 L 28,362 Z" />
-                         </g>
-                       )}
-
-                       {/* Back Wall bulkhead exit door */}
-                       <rect x="160" y="80" width="480" height="320" fill="rgba(8,10,6,0.8)" stroke="var(--ph-dark)" strokeWidth="1.5" />
-                       <line x1="160" y1="80" x2="0" y2="0" stroke="var(--ph-dark)" strokeWidth="1.5" />
-                       <line x1="640" y1="80" x2="800" y2="0" stroke="var(--ph-dark)" strokeWidth="1.5" />
-                       <line x1="160" y1="400" x2="0" y2="480" stroke="var(--ph-dark)" strokeWidth="1.5" />
-                       <line x1="640" y1="400" x2="800" y2="480" stroke="var(--ph-dark)" strokeWidth="1.5" />
-
-                       {/* 잔류 결말을 거친 뒤 벽에 남는 글씨 */}
-                       {state.loopCount > INITIAL_LOOP_COUNT && (
-                         <text x="250" y="200" transform="rotate(-4 250 200)" fill="var(--red-signal)" fontSize="15" textAnchor="middle" className="font-black pointer-events-none">{LOOP_GRAFFITI}</text>
-                       )}
-
-                       {/* Interactive Door Center back */}
-                       <g 
-                         className="hs group/door"
-                         onClick={() => setState(prev => ({ ...prev, currentRoomId: "door" }))}
-                       >
-                         <polygon points="340,120 460,120 460,360 340,360" fill="rgba(14, 18, 10, 0.95)" stroke="var(--ph-mid)" strokeWidth="1.5" className="group-hover/door:stroke-bright group-hover/door:fill-bright/5 transition-all" />
-                         <line x1="400" y1="120" x2="400" y2="360" stroke="var(--ph-dark)" strokeWidth="1" />
-                         <circle cx="400" cy="240" r="16" fill="rgba(0,0,0,0.8)" stroke="var(--ph-dark)" strokeWidth="2" />
-                         <polygon className="hl" points="338,118 462,118 462,362 338,362" />
-                         
-                         {/* Text back drop overlay for extreme contrast */}
-                         <rect x="345" y="233" width="110" height="18" rx="3" fill="rgba(0,0,0,0.85)" />
-                         <text x="400" y="246" fill="var(--ph-bright)" fontSize="11" textAnchor="middle" className="group-hover/door:fill-bright pointer-events-none tracking-widest font-black opacity-95">EXIT GATE</text>
-                       </g>
-
-                       {/* Door key panel beside the gate */}
-                       <g 
-                         className="hs group/doorpanel"
-                         onClick={() => setState(prev => ({ ...prev, currentRoomId: "door" }))}
-                       >
-                         <rect x="480" y="200" width="24" height="45" fill="#150505" stroke="var(--red-signal)" strokeWidth="1" className="animate-pulse" />
-                         <rect x="486" y="206" width="12" height="12" fill="var(--red-signal)" className="animate-blink" />
-                         <rect className="hl" x="478" y="198" width="28" height="49" rx="2" />
-                         
-                         <rect x="473" y="248" width="38" height="14" rx="2" fill="rgba(0,0,0,0.85)" />
-                         <text x="492" y="258" fill="var(--red-signal)" fontSize="9" textAnchor="middle" className="font-bold opacity-95">LOCK</text>
-                       </g>
-
-                       {/* Study Desk Desk Right Side */}
-                       <polygon points="640,80 800,0 800,480 640,400" fill="rgba(32,40,18,0.73)" stroke="var(--ph-dark)" strokeWidth="1.5" />
-                       
-                       {/* Interactive Desk Area right */}
-                       <g 
-                         className="hs group/desk"
-                         onClick={() => setState(prev => ({ ...prev, currentRoomId: "desk" }))}
-                       >
-                         <path d="M 640,240 L 780,180 L 780,440 L 640,410 Z" fill="rgba(184, 212, 74, 0.05)" stroke="var(--ph-mid)" strokeWidth="1.5" className="group-hover/desk:stroke-bright group-hover/desk:fill-[#B8D44A]/10 transition-all" />
-                         
-                         {/* CRT Screen Glowing on Desk */}
-                         <rect x="670" y="230" width="45" height="35" rx="4" fill="rgba(11,20,5,0.75)" stroke="var(--ph-mid)" strokeWidth="1.5" className="group-hover/desk:stroke-bright" />
-                         <rect x="674" y="234" width="37" height="27" rx="2" fill="#061201" className="animate-pulse" />
-                         
-                         {/* Ambient Monitor Glow Area (glowing in fluorescent color) */}
-                         <circle cx="692.5" cy="247" r="28" fill="var(--ph-mid)" opacity="0.18" className="pointer-events-none" />
-
-                         {/* Creepy eye or wave in screen */}
-                         <path d="M 678,248 Q 692.5,236 707,248 Q 692.5,260 678,248" fill="none" stroke="var(--ph-mid)" strokeWidth="1" className="group-hover/desk:stroke-bright" />
-                         <circle cx="692.5" cy="248" r="3" fill="var(--ph-bright)" />
-                         
-                         <path className="hl" d="M 638,238 L 782,178 L 782,442 L 638,412 Z" />
-                         
-                         {/* Text back drop overlay for extreme contrast */}
-                         <rect x="660" y="275" width="100" height="18" rx="3" fill="rgba(0,0,0,0.85)" />
-                         <text x="710" y="288" fill="var(--ph-bright)" fontSize="11" textAnchor="middle" className="group-hover/desk:fill-bright font-black tracking-widest opacity-95">[연구실 책상]</text>
-                       </g>
-
-                       {/* Ambient CRT central terminal cable conduits */}
-                       <path d="M 400,360 Q 450,420 500,450" fill="none" stroke="var(--ph-dark)" strokeWidth="3" />
-                       <path d="M 160,320 Q 300,410 400,420" fill="none" stroke="var(--ph-dark)" strokeWidth="2" strokeDasharray="3,3" />
-
-                       {/* 📼 VHS Tape lying on the floor */}
-                       {!state.inventory.includes('VHS') && (
-                         <g 
-                           className="hs group/vhs"
-                           onClick={() => handlePointAndClickInteraction('vhs')}
-                         >
-                           <g className="animate-bounce" style={{ animationDuration: "3s" }}>
-                             <rect x="250" y="420" width="48" height="24" rx="2" fill="rgba(6,10,3,0.95)" stroke="var(--ph-bright)" strokeWidth="1.5" className="shadow-[0_0_12px_var(--ph-core)]" />
-                             <circle cx="264" cy="432" r="5" fill="none" stroke="var(--ph-mid)" strokeWidth="1" />
-                             <circle cx="282" cy="432" r="5" fill="none" stroke="var(--ph-mid)" strokeWidth="1" />
-                             <path d="M 255,424 H 290" stroke="var(--ph-bright)" strokeWidth="1" /><text x="273" y="435" fill="var(--ph-bright)" fontSize="7" fontWeight="bold" textAnchor="middle" className="select-none font-sans leading-none">VHS</text>
-                             <rect className="hl" x="248" y="418" width="52" height="28" rx="3" />
-                             
-                             {/* Text back drop overlay for extreme contrast */}
-                             <rect x="230" y="394" width="118" height="18" rx="3" fill="rgba(0,0,0,0.85)" />
-                             <text x="289" y="407" fill="var(--ph-bright)" fontSize="11" textAnchor="middle" className="font-extrabold group-hover/vhs:scale-105 transition-all opacity-95">[ VHS 테이프 ]</text>
-                           </g>
-                         </g>
-                       )}
-
-                       {/* 🔋 ACT1 비상 복구 레버 (정전 시 발광) */}
-                       {blackoutTriggered && !state.solvedPuzzles.includes('Q00') && (
-                         <g 
-                           className="hs group/battery cursor-pointer"
-                           onClick={() => handlePointAndClickInteraction('battery_fuse')}
-                         >
-                           <rect x="350" y="380" width="100" height="40" rx="4" fill="rgba(20,5,5,0.95)" stroke="var(--red-signal)" strokeWidth="2" className="animate-pulse" />
-                           <circle cx="370" cy="400" r="8" fill="var(--red-signal)" className="animate-ping" style={{ animationDuration: "1s" }} />
-                           <circle cx="370" cy="400" r="5" fill="var(--red-signal)" />
-                           <text x="415" y="404" fill="var(--red-signal)" fontSize="10" fontWeight="black" textAnchor="middle">[ ⚡ 융전레버 ]</text>
-                         </g>
-                       )}
-
-                       {/* 📼 TAPE-31 수집 가능 (정전 해소 후) */}
-                       {state.solvedPuzzles.includes('Q00') && !state.inventory.includes('TAPE-31') && (
-                         <g 
-                           className="hs group/tape31 cursor-pointer"
-                           onClick={() => handlePointAndClickInteraction('vhs_tape_31')}
-                         >
-                           <g className="animate-bounce" style={{ animationDuration: "2s" }}>
-                             <rect x="120" y="410" width="48" height="24" rx="2" fill="rgba(5,5,15,0.95)" stroke="var(--ph-bright)" strokeWidth="1.5" />
-                             <circle cx="134" cy="422" r="5" fill="none" stroke="var(--ph-mid)" strokeWidth="1" />
-                             <circle cx="152" cy="422" r="5" fill="none" stroke="var(--ph-mid)" strokeWidth="1" />
-                             <text x="143" y="402" fill="var(--ph-bright)" fontSize="10" fontWeight="black" textAnchor="middle">[ Tape-31 ]</text>
-                           </g>
-                         </g>
-                       )}
-                     </svg>
+                   {/* 연구실 전경: 저폴리곤 3D. WebGL을 쓸 수 없으면 아래 SVG로 대신한다 */}
+                   {showLab3D && (
+                     <SceneErrorBoundary onError={() => setLab3DUnavailable(true)}>
+                       <Suspense fallback={<img src={SCENE_IMAGES.labOverview} alt="" className="absolute inset-0 w-full h-full [image-rendering:pixelated] brightness-50" />}>
+                         <LabScene3D
+                           key={state.loopCount}
+                           visible={{
+                             shelf: true,
+                             door: true,
+                             desk: true,
+                             vhs: !state.inventory.includes('VHS'),
+                             tape31: state.solvedPuzzles.includes('Q00') && !state.inventory.includes('TAPE-31'),
+                             lever: blackoutTriggered && !state.solvedPuzzles.includes('Q00'),
+                           }}
+                           shelfOpen={state.solvedPuzzles.includes('Q02') || state.currentAct >= 4}
+                           blackout={blackoutTriggered}
+                           graffiti={state.loopCount > INITIAL_LOOP_COUNT ? LOOP_GRAFFITI : null}
+                           phase={state.phase}
+                           onSelect={handleLabSelect}
+                           onUnavailable={() => setLab3DUnavailable(true)}
+                         />
+                       </Suspense>
+                     </SceneErrorBoundary>
                    )}
 
-                   {/* Bookshelf Zoom View */}
+                   {state.currentRoomId === "overview" && !showLab3D && (
+                     <OverviewScene state={state} blackout={blackoutTriggered} onInteract={handlePointAndClickInteraction} onMove={roomId => setState(prev => ({ ...prev, currentRoomId: roomId }))} />
+                   )}
                    {state.currentRoomId === "bookshelf" && (
-                     <svg viewBox="0 0 800 480" className="w-full h-full text-mid font-mono animate-fade-in">
-                       {/* Background Wood Board shelf outline */}
-                       <rect x="100" y="40" width="600" height="400" fill="rgba(8,12,5,0.95)" stroke="var(--ph-dark)" strokeWidth="2" />
-                       
-                       {/* Shelf dividers */}
-                       <line x1="100" y1="180" x2="700" y2="180" stroke="var(--ph-dark)" strokeWidth="2" />
-                       <line x1="100" y1="320" x2="700" y2="320" stroke="var(--ph-dark)" strokeWidth="2" />
-                       <line x1="400" y1="40" x2="400" y2="440" stroke="var(--ph-dark)" strokeWidth="1.5" />
-
-                       {/* Top shelves: ancient textbooks and folders */}
-                       <g opacity="0.4">
-                         <rect x="130" y="80" width="25" height="100" fill="var(--ph-dark)" />
-                         <rect x="155" y="60" width="30" height="120" fill="var(--ph-dark)" />
-                         <rect x="185" y="90" width="22" height="90" fill="var(--ph-dark)" />
-                         <rect x="420" y="70" width="28" height="110" fill="var(--ph-dark)" />
-                         <rect x="448" y="100" width="18" height="80" fill="var(--ph-dark)" />
-                       </g>
-
-                       {/* Bottom shelf: cables and tape cases */}
-                       <g opacity="0.3">
-                         <path d="M 120,400 Q 250,340 380,410" fill="none" stroke="var(--ph-dark)" strokeWidth="3" />
-                         <rect x="480" y="360" width="60" height="60" rx="3" fill="var(--ph-dark)" />
-                       </g>
-
-                       {/* Professor's Red/Gold Diary Book sitting on the middle shelf */}
-                       {!state.inventory.includes('JRNL') ? (
-                         <g 
-                           className="hs group/journal"
-                           onClick={() => handlePointAndClickInteraction('journal')}
-                         >
-                           <rect x="250" y="200" width="40" height="120" fill="rgba(120,15,15,0.9)" stroke="var(--ph-bright)" strokeWidth="2" className="group-hover/journal:fill-red-800 transition-colors animate-pulse" />
-                           <line x1="250" y1="220" x2="290" y2="220" stroke="var(--ph-bright)" strokeWidth="2" />
-                           <line x1="250" y1="300" x2="290" y2="300" stroke="var(--ph-bright)" strokeWidth="1" />
-                           <text x="274" y="275" fill="var(--ph-bright)" fontSize="9" className="font-black transform -rotate-90 origin-center text-center">JRNL_37</text>
-                           <rect className="hl" x="245" y="195" width="50" height="130" rx="3" />
-                           
-                           {/* Dark Contrast Box behind label */}
-                           <rect x="200" y="165" width="140" height="20" rx="3" fill="rgba(0,0,0,0.85)" />
-                           <text x="270" y="179" fill="var(--ph-bright)" fontSize="11" textAnchor="middle" className="font-extrabold opacity-95">[ 전 교수의 일기장 ]</text>
-                         </g>
-                       ) : (
-                         /* Gold Bind corner to reveal key if they have diary but not key */
-                         !state.inventory.includes('KEY') ? (
-                           <g 
-                             className="hs group/key"
-                             onClick={() => handlePointAndClickInteraction('key')}
-                           >
-                             <rect x="240" y="220" width="80" height="80" fill="rgba(15,18,10,0.95)" stroke="var(--ph-bright)" strokeWidth="1.5" className="animate-pulse" />
-                             <rect className="hl" x="236" y="216" width="88" height="88" rx="3" />
-                             <text x="280" y="245" fill="var(--ph-mid)" fontSize="9" textAnchor="middle" className="font-bold">일기장 속지 검사</text>
-                             <path d="M 270,270 Q 280,250 290,265" fill="none" stroke="var(--ph-bright)" strokeWidth="2" />
-                             <circle cx="295" cy="265" r="4" fill="var(--ph-bright)" />
-                             <rect x="294" y="268" width="2" height="10" fill="var(--ph-bright)" />
-                             
-                             {/* Text back drop overlay for extreme contrast */}
-                             <rect x="210" y="185" width="140" height="20" rx="3" fill="rgba(0,0,0,0.85)" />
-                             <text x="280" y="199" fill="var(--ph-bright)" fontSize="11" textAnchor="middle" className="font-black opacity-95">[ 열쇠(KEY) 획득하기 ]</text>
-                           </g>
-                         ) : (
-                           <g opacity="0.5">
-                             <rect x="240" y="220" width="80" height="80" fill="rgba(15,18,10,0.6)" stroke="var(--ph-dark)" strokeWidth="1" />
-                             <text x="250" y="260" fill="var(--ph-dark)" fontSize="8" className="text-center font-bold">인지 발굴 해제됨</text>
-                           </g>
-                         )
-                       )}
-
-                       {/* Empty book placeholder for shelf layout */}
-                       <g opacity="0.6">
-                         <rect x="520" y="210" width="30" height="110" fill="var(--ph-mid)" />
-                         <rect x="552" y="200" width="32" height="120" fill="var(--ph-mid)" />
-                         <rect x="586" y="225" width="25" height="95" fill="var(--ph-mid)" />
-                       </g>
-
-                       {/* 🔒 ACT 3: 사물함 격벽 (Q04) */}
-                       {state.currentAct === 3 && (
-                         <g 
-                           className="hs group/locker cursor-pointer"
-                           onClick={() => handlePointAndClickInteraction('cabinet_lock')}
-                         >
-                           <rect x="420" y="100" width="100" height="180" fill="rgba(24,30,15,0.95)" stroke="var(--ph-core)" strokeWidth="1.5" rx="3" />
-                           <circle cx="470" cy="190" r="10" fill="#000" stroke="var(--ph-mid)" strokeWidth="1.5" />
-                           <path d="M 470,185 L 470,195 L 473,195" fill="none" stroke="var(--ph-bright)" strokeWidth="2" />
-                           <rect x="430" y="240" width="80" height="20" rx="2" fill="rgba(0,0,0,0.85)" />
-                           <text x="470" y="254" fill="var(--ph-bright)" fontSize="9" textAnchor="middle" className="font-mono">
-                             {state.solvedPuzzles.includes('Q04') ? "🔓 OPEN" : "🔒 LOCKER"}
-                           </text>
-                           <text x="470" y="85" fill="var(--ph-bright)" fontSize="10" textAnchor="middle" className="font-black">[ 🔒 사물함 ]</text>
-                         </g>
-                       )}
-
-                       {/* 📚 ACT 3: 서가 비밀 정렬 (Q02) */}
-                       {state.currentAct === 3 && state.solvedPuzzles.includes('Q04') && !state.solvedPuzzles.includes('Q02') && (
-                         <g 
-                           className="hs group/books_arrange cursor-pointer animate-pulse"
-                           onClick={() => handlePointAndClickInteraction('books_spelling')}
-                         >
-                           <rect x="520" y="100" width="120" height="100" fill="rgba(15,20,10,0.95)" stroke="var(--ph-bright)" strokeWidth="1.5" rx="4" />
-                           <text x="580" y="145" fill="var(--ph-bright)" fontSize="11" textAnchor="middle" className="font-black tracking-widest">V-I-R-U-S</text>
-                           <rect x="530" y="165" width="100" height="18" rx="2" fill="rgba(0,0,0,0.85)" />
-                           <text x="580" y="177" fill="var(--ph-mid)" fontSize="9" textAnchor="middle" className="font-bold">[ 서가 배열 조율 ]</text>
-                         </g>
-                       )}
-
-                       {/* 🔓 서가 비밀 통로 개방 후: 직접 클릭 이동 게이트웨이 */}
-                       {(state.solvedPuzzles.includes('Q02') || state.currentAct >= 4) && (
-                         <g className="animate-fade-in">
-                           {/* Sliding bookcase open background cavity */}
-                           <rect x="420" y="80" width="260" height="340" fill="#01060a" stroke="#00d8ff" strokeWidth="2" rx="4" />
-                           <line x1="550" y1="80" x2="550" y2="420" stroke="rgba(0,216,255,0.25)" strokeWidth="1.5" strokeDasharray="3,3" />
-
-                           {/* Left path entry: Secret room */}
-                           <g 
-                             className="hs group/sec_entry cursor-pointer"
-                             onClick={() => setState(prev => ({ ...prev, currentRoomId: "secret" }))}
-                           >
-                             <rect x="435" y="110" width="100" height="235" fill="rgba(0,255,102,0.04)" stroke="#00ff66" strokeWidth="1.5" rx="3" className="group-hover/sec_entry:fill-emerald-950/40 transition-all" />
-                             <circle cx="485" cy="165" r="18" fill="rgba(0,255,102,0.12)" stroke="#00ff66" strokeWidth="1" />
-                             <text x="485" y="171" fill="#00ff66" fontSize="16" textAnchor="middle" className="font-sans leading-none pointer-events-none">🧪</text>
-                             <text x="485" y="215" fill="var(--ph-bright)" fontSize="9.5" textAnchor="middle" className="font-extrabold pointer-events-none text-center">[ 극비 밀실 ]</text>
-                             <text x="485" y="235" fill="var(--ph-mid)" fontSize="8.5" textAnchor="middle" className="font-mono pointer-events-none text-[#00ff66] text-center">V_CORE_ROOM</text>
-                             <text x="485" y="280" fill="#00ff66" fontSize="8" textAnchor="middle" className="font-black tracking-widest animate-pulse pointer-events-none text-center">[ 진입하기 ]</text>
-                             <rect className="hl" x="431" y="106" width="108" height="243" rx="4" />
-                           </g>
-
-                           {/* Right path entry: Kim's research lab */}
-                           <g 
-                             className="hs group/kim_entry cursor-pointer"
-                             onClick={() => setState(prev => ({ ...prev, currentRoomId: "kim_study" }))}
-                           >
-                             <rect x="565" y="110" width="100" height="235" fill="rgba(0,204,255,0.04)" stroke="#00ccff" strokeWidth="1.5" rx="3" className="group-hover/kim_entry:fill-sky-950/40 transition-all" />
-                             <circle cx="615" cy="165" r="18" fill="rgba(0,204,255,0.12)" stroke="#00ccff" strokeWidth="1" />
-                             <text x="615" y="171" fill="#00ccff" fontSize="16" textAnchor="middle" className="font-sans leading-none pointer-events-none">🚪</text>
-                             <text x="615" y="215" fill="var(--ph-bright)" fontSize="9.5" textAnchor="middle" className="font-extrabold pointer-events-none text-center">[ 교수 연구실 ]</text>
-                             <text x="615" y="235" fill="var(--ph-mid)" fontSize="8.5" textAnchor="middle" className="font-mono pointer-events-none text-[#00ccff] text-center">KIM_STUDY</text>
-                             <text x="615" y="280" fill="#00ccff" fontSize="8" textAnchor="middle" className="font-black tracking-widest animate-pulse pointer-events-none text-center">[ 진입하기 ]</text>
-                             <rect className="hl" x="561" y="106" width="108" height="243" rx="4" />
-                           </g>
-
-                           {/* Status banner */}
-                           <rect x="420" y="355" width="260" height="42" fill="rgba(2,10,18,0.95)" stroke="#00d8ff" strokeWidth="1" rx="2" />
-                           <text x="550" y="371" fill="#00ffcc" fontSize="9" textAnchor="middle" className="font-extrabold animate-pulse">
-                             🔓 은밀실 복합 우회 도어 활성화 완료
-                           </text>
-                           <text x="550" y="386" fill="var(--ph-mid)" fontSize="8.5" textAnchor="middle" className="font-bold">
-                             [ 진입할 구역을 마우스로 클릭하십시오 ]
-                           </text>
-                         </g>
-                       )}
-                     </svg>
+                     <BookshelfScene state={state} onInteract={handlePointAndClickInteraction} onMove={roomId => setState(prev => ({ ...prev, currentRoomId: roomId }))} />
                    )}
-
-                   {/* Desk Zoom View */}
                    {state.currentRoomId === "desk" && (
-                     <svg viewBox="0 0 800 480" className="w-full h-full text-mid font-mono animate-fade-in">
-                       {/* Background desk surface */}
-                       <rect x="40" y="40" width="720" height="400" fill="rgba(10,14,7,0.95)" stroke="var(--ph-dark)" strokeWidth="2" />
-                       
-                       {/* CRT Terminal Screen Monitor inside the center */}
-                       <g 
-                         className="hs group/monitor"
-                         onClick={() => setState(prev => ({ ...prev, activeDialogue: prev.activeDialogue || { messages: [], isProcessing: false } }))}
-                       >
-                         <rect x="180" y="60" width="440" height="230" rx="12" fill="rgba(14,24,6,0.95)" stroke="var(--ph-mid)" strokeWidth="2" className="group-hover/monitor:stroke-bright transition-colors" />
-                         <rect x="194" y="74" width="412" height="202" rx="6" fill="#040901" />
-                         <rect className="hl" x="175" y="55" width="450" height="240" rx="14" />
-                         
-                         {/* Scanlines inside retro tube */}
-                         <line x1="194" y1="120" x2="606" y2="120" stroke="rgba(184,212,74,0.06)" strokeWidth="1" />
-                         <line x1="194" y1="170" x2="606" y2="170" stroke="rgba(184,212,74,0.06)" strokeWidth="1" />
-                         <line x1="194" y1="220" x2="606" y2="220" stroke="rgba(184,212,74,0.06)" strokeWidth="1" />
-
-                         {/* ASCII Clio Face Inside the glowing monitor */}
-                         <text 
-                           x="400" 
-                           y="170" 
-                           fill={state.phase === 1 ? "var(--ph-core)" : state.phase === 2 ? "var(--ph-mid)" : state.phase === 3 ? "var(--amber-mid)" : "var(--red-signal)"} 
-                           fontSize="36" 
-                           className="font-bold text-center select-none animate-pulse" 
-                           textAnchor="middle"
-                         >
-                           {state.phase === 1 ? "( ᵕ̣̣̣ ω ᵕ̣̣̣ )" : state.phase === 2 ? "( ᵕ̣̣̣ . ᵕ̣̣̣ )" : state.phase === 3 ? "( •̀_•́ )" : "(  ◉_◉  )"}
-                         </text>
-                         
-                         {/* Extreme legibility overlay backdrop */}
-                         <rect x="230" y="205" width="340" height="20" rx="3" fill="rgba(0,0,0,0.85)" />
-                         <text x="400" y="219" fill="var(--ph-bright)" fontSize="11" className="font-extrabold group-hover/monitor:fill-bright transition-colors text-center" textAnchor="middle">[ 🖥️ 클릭: CLIO 무선 단서 인터페이스 접속 ]</text>
-                       </g>
-
-                       {/* Scattered Papers on the right side */}
-                       <g 
-                         className="hs group/papers"
-                         onClick={() => handlePointAndClickInteraction('papers')}
-                       >
-                         <polygon points="650,110 730,120 710,210 630,200" fill="rgba(240,245,210,0.85)" stroke="var(--ph-mid)" strokeWidth="1" className="group-hover/papers:fill-white transition-colors" />
-                         <line x1="650" y1="130" x2="710" y2="140" stroke="var(--ph-dark)" strokeWidth="1" />
-                         <line x1="645" y1="155" x2="705" y2="165" stroke="var(--ph-dark)" strokeWidth="1" />
-                         <line x1="640" y1="180" x2="690" y2="190" stroke="var(--ph-dark)" strokeWidth="1" />
-                         <polygon className="hl" points="647,107 733,117 713,213 627,203" />
-                         
-                         {/* Dark overlay behind paper text */}
-                         <rect x="610" y="70" width="130" height="20" rx="3" fill="rgba(0,0,0,0.85)" />
-                         <text x="675" y="84" fill="var(--ph-bright)" fontSize="11" textAnchor="middle" className="font-black">[ 📄 오래된 초록 엽서 ]</text>
-                       </g>
-
-                       {/* Under Drawer Compartment */}
-                       <g 
-                         className="hs group/drawer"
-                         onClick={() => handlePointAndClickInteraction('drawer')}
-                       >
-                         <rect x="250" y="320" width="300" height="90" fill="rgba(24,30,15,0.9)" stroke="var(--ph-mid)" strokeWidth="1.5" className="group-hover/drawer:stroke-bright transition-colors" />
-                         <line x1="250" y1="365" x2="550" y2="365" stroke="var(--ph-dark)" strokeWidth="1" />
-                         <rect x="385" y="350" width="30" height="15" rx="2" fill="rgba(8,10,5,0.9)" stroke="var(--ph-mid)" strokeWidth="1" className="group-hover/drawer:stroke-bright" />
-                         
-                         {/* Show Lock status explicitly */}
-                         <rect className="hl" x="245" y="315" width="310" height="100" rx="4" />
-                         <rect x="280" y="373" width="240" height="22" rx="3" fill="rgba(0,0,0,0.85)" />
-                         {state.inventory.includes('NOTE') ? (
-                           <text x="400" y="388" fill="var(--ph-mid)" fontSize="11" textAnchor="middle" className="font-black">서랍 열림 (수집 완료)</text>
-                         ) : (
-                           <text x="400" y="388" fill="var(--ph-bright)" fontSize="11" textAnchor="middle" className="font-black animate-pulse">
-                             {state.inventory.includes('KEY') ? "🔓 KEY 보유 (서랍 락 개방 가능)" : "🔒 DESK_DRAWER (잠김)"}
-                           </text>
-                         )}
-                       </g>
-
-                       {/* 📑 ACT 1 Q01: 강의 계획서 눈동자 3790 암호 도출 */}
-                       {state.currentAct === 1 && state.solvedPuzzles.includes('Q11') && !state.solvedPuzzles.includes('Q01') && (
-                         <g 
-                           className="hs group/syllabus cursor-pointer"
-                           onClick={() => handlePointAndClickInteraction('syllabus_syllabus')}
-                         >
-                           <rect x="50" y="100" width="110" height="80" rx="3" fill="rgba(242,243,230,0.95)" stroke="var(--ph-core)" strokeWidth="1.5" className="animate-pulse" />
-                           <rect x="60" y="115" width="90" height="8" fill="rgba(0,0,0,0.15)" />
-                           <rect x="60" y="130" width="70" height="8" fill="rgba(0,0,0,0.15)" />
-                           <rect x="60" y="145" width="80" height="8" fill="rgba(0,0,0,0.15)" />
-                           <rect x="55" y="165" width="100" height="12" fill="#000" />
-                           <text x="105" y="174" fill="var(--ph-bright)" fontSize="8" textAnchor="middle">GazeGlow-3790</text>
-                           <text x="105" y="88" fill="var(--ph-bright)" fontSize="10" textAnchor="middle" className="font-black">[ 📑 주사 강의계획서 ]</text>
-                           </g>
-                        )}
-
-                        {/* 📔 ACT 2 Q06: 교수 연구 일지 다이얼 번지 락 (3790) */}
-                       {state.currentAct === 2 && !state.solvedPuzzles.includes('Q06') && (
-                         <g 
-                           className="hs group/diary_lock cursor-pointer"
-                           onClick={() => handlePointAndClickInteraction('diary_lock')}
-                         >
-                           <rect x="50" y="210" width="90" height="80" rx="4" fill="rgba(120,15,15,0.95)" stroke="var(--ph-core)" strokeWidth="1.5" className="animate-pulse" />
-                           <rect x="65" y="235" width="60" height="20" fill="#201010" stroke="var(--ph-core)" strokeWidth="1" />
-                           <text x="95" y="249" fill="var(--ph-bright)" fontSize="10" textAnchor="middle" className="font-mono">🔓 0000</text>
-                           <text x="95" y="198" fill="var(--ph-bright)" fontSize="10" textAnchor="middle" className="font-black">[ 📔 전교수 일기장 ]</text>
-                         </g>
-                       )}
-
-                       {/* 🖨️ ACT 2 Q16: 복구 프린터 (PC통신 대화 복원) */}
-                       {state.currentAct === 2 && state.solvedPuzzles.includes('Q06') && !state.solvedPuzzles.includes('Q16') && (
-                         <g 
-                           className="hs group/printer cursor-pointer animate-pulse"
-                           onClick={() => handlePointAndClickInteraction('clio_printer')}
-                         >
-                           <rect x="650" y="280" width="100" height="80" rx="4" fill="rgba(20,25,18,0.95)" stroke="var(--ph-core)" strokeWidth="1.5" />
-                           <rect x="660" y="295" width="80" height="12" fill="#000" />
-                           <line x1="665" y1="325" x2="735" y2="325" stroke="var(--ph-core)" strokeWidth="2" strokeDasharray="3,2" />
-                           <rect x="665" y="343" width="70" height="12" fill="rgba(0,0,0,0.85)" />
-                           <text x="700" y="352" fill="var(--ph-bright)" fontSize="8" textAnchor="middle">PRINT_ON_LINE</text>
-                           <text x="700" y="268" fill="var(--ph-bright)" fontSize="10" textAnchor="middle" className="font-black">[ 🖨️ 대화 복원기 ]</text>
-                         </g>
-                       )}
-
-                       {/* 📡 ACT 4 Q21: 광학 천공카드 제어 오버랩 */}
-                       {state.currentAct === 4 && !state.solvedPuzzles.includes('Q21') && (
-                         <g 
-                           className="hs group/decrypter cursor-pointer animate-pulse"
-                           onClick={() => handlePointAndClickInteraction('punchcard_decrypter')}
-                         >
-                           <rect x="50" y="180" width="120" height="100" fill="rgba(30,15,5,0.95)" stroke="var(--ph-core)" strokeWidth="2" rx="4" />
-                           <rect x="60" y="215" width="100" height="50" fill="#000" stroke="var(--ph-mid)" strokeWidth="1" />
-                           <line x1="70" y1="240" x2="150" y2="240" stroke="var(--ph-core)" strokeWidth="2" />
-                           <circle cx="90" cy="240" r="5" fill="var(--ph-core)" />
-                           <circle cx="130" cy="240" r="5" fill="var(--ph-core)" />
-                           <text x="110" y="278" fill="var(--ph-bright)" fontSize="8" textAnchor="middle">PUNCH_READER</text>
-                           <text x="110" y="168" fill="var(--ph-bright)" fontSize="10" textAnchor="middle" className="font-black">[ 📡 천공코드 복구 ]</text>
-                         </g>
-                       )}
-                     </svg>
+                     <DeskScene
+                       state={state}
+                       onInteract={handlePointAndClickInteraction}
+                       onTalk={() => setState(prev => ({ ...prev, activeDialogue: prev.activeDialogue || { messages: [], isProcessing: false } }))}
+                     />
                    )}
-
-                   {/* Bulkhead Exit Door Zoom view */}
-                   {state.currentRoomId === "door" && (
-                     <svg viewBox="0 0 800 480" className="w-full h-full text-mid font-mono animate-fade-in">
-                       {/* Safe Heavy Armor Steel Wall Background */}
-                       <rect x="50" y="30" width="700" height="420" fill="linear-gradient(to bottom, #11150c, #060803)" stroke="var(--ph-dark)" strokeWidth="2" />
-                       
-                       {/* Large Circular safety bulkhead steel bolt */}
-                       <circle cx="400" cy="240" r="160" fill="none" stroke="var(--ph-dark)" strokeWidth="4" />
-                       <circle cx="400" cy="240" r="140" fill="rgba(10,14,5,0.85)" stroke="var(--ph-mid)" strokeWidth="2" />
-                       
-                       {/* Steel interlocking spokes */}
-                       <line x1="400" y1="100" x2="400" y2="380" stroke="var(--ph-mid)" strokeWidth="2" />
-                       <line x1="260" y1="240" x2="540" y2="240" stroke="var(--ph-mid)" strokeWidth="2" />
-                       <line x1="300" y1="140" x2="500" y2="340" stroke="var(--ph-mid)" strokeWidth="1.5" />
-                       <line x1="300" y1="340" x2="500" y2="140" stroke="var(--ph-mid)" strokeWidth="1.5" />
-
-                       {/* Central Pneumatic Release Cylinder */}
-                       <circle cx="400" cy="240" r="30" fill="rgba(30,5,5,0.95)" stroke="var(--red-signal)" strokeWidth="2" className="animate-pulse" />
-
-                       {/* Glowing Red Control Keypad Box on the wall */}
-                       <g 
-                         className="cursor-pointer group/kp"
-                         onClick={() => setKeypadOpen(true)}
-                       >
-                         <rect x="580" y="160" width="90" height="160" rx="4" fill="rgba(15,10,10,0.95)" stroke="var(--red-signal)" strokeWidth="2" className="group-hover/kp:stroke-bright transition-colors animate-pulse" />
-                         <rect x="590" y="174" width="70" height="30" fill="#200505" stroke="var(--red-signal)" strokeWidth="1" />
-                         
-                         {/* Micro keypad dots styling */}
-                         <circle cx="600" cy="225" r="3" fill="var(--red-signal)" />
-                         <circle cx="625" cy="225" r="3" fill="var(--red-signal)" />
-                         <circle cx="650" cy="225" r="3" fill="var(--red-signal)" />
-                         <circle cx="600" cy="245" r="3" fill="var(--red-signal)" />
-                         <circle cx="625" cy="245" r="3" fill="var(--red-signal)" />
-                         <circle cx="650" cy="245" r="3" fill="var(--red-signal)" />
-                         <circle cx="600" cy="265" r="3" fill="var(--red-signal)" />
-                         <circle cx="625" cy="265" r="3" fill="var(--red-signal)" />
-                         <circle cx="650" cy="265" r="3" fill="var(--red-signal)" />
-                         <circle cx="625" cy="285" r="4" fill="var(--red-signal)" />
-
-                         <text x="625" y="193" fill="var(--red-signal)" fontSize="9" className="font-bold text-center font-mono" textAnchor="middle">_ _ _ _</text>
-                         <text x="625" y="345" fill="var(--red-signal)" fontSize="7" className="font-extrabold text-center tracking-widest group-hover/kp:fill-bright" textAnchor="middle">[ KEYPAD 터치 ]</text>
-                       </g>
-
-                       {/* 전원 차단 레버 (탈출 결말) */}
-                       <g
-                         className="cursor-pointer group/ks"
-                         role="button"
-                         aria-label="전원 차단 레버"
-                         onClick={handleKillSwitch}
-                       >
-                         <rect x="130" y="160" width="90" height="160" rx="4" fill="rgba(15,10,10,0.95)" stroke="var(--ph-mid)" strokeWidth="2" className="group-hover/ks:stroke-bright transition-colors" />
-                         <rect x="168" y="185" width="14" height="110" rx="7" fill="#050505" stroke="var(--ph-dark)" strokeWidth="1.5" />
-                         <line x1="175" y1="240" x2="175" y2="200" stroke="var(--ph-mid)" strokeWidth="6" strokeLinecap="round" />
-                         <circle cx="175" cy="196" r="11" fill="var(--red-signal)" />
-                         <text x="175" y="346" fill="var(--ph-bright)" fontSize="11" className="font-extrabold" textAnchor="middle">[ 전원 차단 레버 ]</text>
-                       </g>
-
-                       <text x="400" y="38" fill="var(--ph-mid)" fontSize="10" className="font-black text-center" textAnchor="middle">EMERGENCY BULKHEAD ACCESS SECURITY PROTOCOL</text>
-                     </svg>
-                   )}
-
-                   {/* Secret Hidden Room Zoom view */}
+                   {state.currentRoomId === "door" && <ExitHatchScene onKeypad={() => setKeypadOpen(true)} onLever={handleKillSwitch} />}
                    {state.currentRoomId === "secret" && (
-                     <svg viewBox="0 0 800 480" className="w-full h-full text-mid font-mono animate-fade-in">
-                       {/* Concrete Sliding Wall / Secret Room Background */}
-                       <rect x="50" y="30" width="700" height="420" fill="rgba(8, 12, 16, 0.95)" stroke="var(--ph-dark)" strokeWidth="2" />
-                       
-                       {/* Cracks and cables on concrete */}
-                       <path d="M 120,30 L 150,100 L 140,240" fill="none" stroke="rgba(100,50,50,0.5)" strokeWidth="2" />
-                       <path d="M 620,30 Q 640,200 680,450" fill="none" stroke="var(--ph-dark)" strokeWidth="1.5" />
-                       
-                       {/* Bioluminescent Flask shelf on side */}
-                       <g opacity="0.8">
-                         <rect x="80" y="200" width="120" height="15" fill="var(--ph-dark)" />
-                         {/* Pulsing flasks with glowing vaccine color */}
-                         <path d="M 100,200 L 110,160 L 120,160 L 130,200 Z" fill="rgba(0,250,50,0.4)" stroke="var(--ph-mid)" strokeWidth="1.5" className="animate-pulse" />
-                         <circle cx="115" cy="188" r="8" fill="var(--ph-bright)" className="animate-pulse" />
-                       </g>
-
-                       {/* Central Bio-Hazard Vaccine Core Terminal - Clickable for vaccine_code_1997 */}
-                       <g 
-                         className="hs group/vaccine_core cursor-pointer"
-                         onClick={() => handlePointAndClickInteraction('vaccine_safe_terminal')}
-                       >
-                         <rect x="280" y="100" width="240" height="260" rx="8" fill="rgba(6,12,3,0.95)" stroke="var(--ph-bright)" strokeWidth="2.5" className="animate-pulse shadow-[0_0_15px_rgba(0,255,100,0.4)]" />
-                         <rect x="300" y="120" width="200" height="110" rx="4" fill="#020401" stroke="var(--ph-mid)" strokeWidth="1.5" />
-                         
-                         {/* Biohazard symbol outline inside terminal */}
-                         <circle cx="400" cy="175" r="28" fill="none" stroke="rgba(180,220,50,0.25)" strokeWidth="2" />
-                         <circle cx="400" cy="165" r="10" fill="none" stroke="rgba(180,220,50,0.25)" strokeWidth="2" />
-                         <circle cx="388" cy="182" r="10" fill="none" stroke="rgba(180,220,50,0.25)" strokeWidth="2" />
-                         <circle cx="412" cy="182" r="10" fill="none" stroke="rgba(180,220,50,0.25)" strokeWidth="2" />
-
-                         {/* Glow matrix lock pattern or indicator */}
-                         <text x="400" y="265" fill="var(--ph-bright)" fontSize="13" className="font-extrabold text-center animate-pulse" textAnchor="middle">
-                           {state.solvedPuzzles.includes('Q09') ? "🧪 [ CLIO BYPASS OK ]" : "🔒 [ 클리오 제어 장치 ]"}
-                         </text>
-                         <text x="400" y="295" fill="var(--ph-mid)" fontSize="10" className="text-center font-bold tracking-widest" textAnchor="middle">
-                           {state.solvedPuzzles.includes('Q09') ? "학회 세미나 정합 데이터 탈각됨" : "터치하여 증거 주입 소켓 가동"}
-                         </text>
-
-                         {/* Highlight box */}
-                         <rect className="hl" x="274" y="94" width="252" height="272" rx="10" />
-                       </g>
-
-                       {/* Heavy metal hazard signs */}
-                       <g opacity="0.6">
-                         <polygon points="630,100 670,100 650,70" fill="var(--ph-mid)" stroke="var(--ph-bright)" strokeWidth="1" />
-                         <text x="650" y="95" fill="#000" fontSize="8" fontWeight="black" textAnchor="middle">⚠️</text>
-                         <rect x="610" y="115" width="80" height="35" fill="none" stroke="var(--ph-dark)" strokeWidth="1" />
-                         <text x="650" y="128" fill="var(--ph-dark)" fontSize="7" textAnchor="middle" className="font-mono">CLIO LAB 317</text>
-                         <text x="650" y="140" fill="var(--ph-dark)" fontSize="6" textAnchor="middle" className="font-mono">AUTHORIZED ONLY</text>
-                       </g>
-
-                        {/* ↩️ Return Back to Bookshelf area directly in game screen */}
-                        <g 
-                          className="hs group/exit_secret cursor-pointer"
-                          onClick={() => setState(prev => ({ ...prev, currentRoomId: "bookshelf" }))}
-                        >
-                          <rect x="70" y="380" width="120" height="40" rx="4" fill="rgba(6, 12, 18, 0.95)" stroke="var(--ph-mid)" strokeWidth="1.5" className="group-hover/exit_secret:stroke-bright transition-all" />
-                          <rect x="74" y="384" width="112" height="32" rx="2" fill="rgba(0,0,0,0.85)" />
-                          <text x="130" y="404" fill="var(--ph-bright)" fontSize="10" fontWeight="black" textAnchor="middle" className="group-hover/exit_secret:fill-[#00ffcc] select-none pointer-events-none">[ ↩️ 서가로 복귀 ]</text>
-                          <rect className="hl" x="66" y="376" width="128" height="48" rx="6" />
-                        </g>
-
-                        <text x="400" y="440" fill="var(--ph-bright)" fontSize="11" className="font-black text-center animate-pulse" textAnchor="middle">
-                          🧪 [ SECRET LAB: 극비 생화학 실험실 백신 코어 단말기 ]
-                        </text>
-                     </svg>
+                     <SecretRoomScene state={state} onInteract={handlePointAndClickInteraction} onMove={roomId => setState(prev => ({ ...prev, currentRoomId: roomId }))} />
                    )}
 
-                   {/* 🚇 BackroomsRoom Encounter Screen (Coaxial Video Link) */}
+                   {/* BackroomsRoom Encounter Screen (Coaxial Video Link) */}
                    {(state.currentRoomId === "secret_passage" || state.currentRoomId === "kim_study") && (
                      <BackroomsRoom
                        roomId={state.currentRoomId as "secret_passage" | "kim_study"}
@@ -2074,7 +1528,7 @@ export default function App() {
                           <line x1="250" y1="190" x2="590" y2="190" stroke="var(--ph-bright)" strokeWidth="1.5" />
                         </g>
 
-                        {/* 📟 CRT Terminal Screen Monitor for Q23 (Isolated Chat room) */}
+                        {/* CRT Terminal Screen Monitor for Q23 (Isolated Chat room) */}
                         <g
                           className="hs group/kim_terminal cursor-pointer"
                           onClick={() => handlePointAndClickInteraction('dead_terminal')}
@@ -2086,10 +1540,10 @@ export default function App() {
                           
                           {/* Inner glowing CRT phosphor text */}
                           <text x="355" y="240" fill="#00ff44" fontSize="8" textAnchor="middle" className="font-mono font-bold animate-pulse">
-                            [ 📡 TELE_TERM ]
+                            [ TELE_TERM ]
                           </text>
                           <text x="355" y="255" fill="#00cc33" fontSize="7" textAnchor="middle" className="font-mono">
-                            {state.solvedPuzzles.includes('Q23') ? "📡 ONLINE_RECOV" : "📟 ERR: TIMEOUT"}
+                            {state.solvedPuzzles.includes('Q23') ? "ONLINE_RECOV" : "ERR: TIMEOUT"}
                           </text>
                           <text x="355" y="272" fill="#00ff44" fontSize="7" textAnchor="middle" className="font-mono text-[6px]">
                             {state.solvedPuzzles.includes('Q23') ? "로그 회수 완료" : "교신 기록 클릭 수집"}
@@ -2098,11 +1552,11 @@ export default function App() {
                           {/* Glow overlay */}
                           <rect className="hl" x="286" y="196" width="138" height="118" rx="8" />
                           <text x="355" y="335" fill="var(--ph-bright)" fontSize="9" textAnchor="middle" className="font-bold">
-                            [ 📟 김정웅 교수 교신 터미널 ]
+                            [ 김정웅 교수 교신 터미널 ]
                           </text>
                         </g>
 
-                        {/* 📦 Heavy Emergency Escape Kit Box on the right side */}
+                        {/* Heavy Emergency Escape Kit Box on the right side */}
                         <g
                           className="hs group/escape_box cursor-pointer"
                           onClick={() => handlePointAndClickInteraction('escape_kit')}
@@ -2118,13 +1572,13 @@ export default function App() {
                           {/* Label on the Box */}
                           <rect x="475" y="250" width="70" height="20" rx="2" fill="#000" />
                           <text x="510" y="263" fill="#ffe030" fontSize="7" textAnchor="middle" className="font-mono text-[7px] font-bold">
-                            {state.inventory.includes('escape_kit') ? "📦 EMPTY" : "⚠️ ESCAPE_KIT"}
+                            {state.inventory.includes('escape_kit') ? "EMPTY" : "ESCAPE_KIT"}
                           </text>
 
                           {/* Glow overlay */}
                           <rect className="hl" x="456" y="196" width="108" height="118" rx="6" />
                           <text x="510" y="335" fill="var(--ph-bright)" fontSize="9" textAnchor="middle" className="font-bold">
-                            [ ⚙️ 비상 탈출 키트 보관함 ]
+                            [ 비상 탈출 키트 보관함 ]
                           </text>
                         </g>
 
@@ -2132,22 +1586,22 @@ export default function App() {
                         <rect x="250" y="90" width="340" height="40" fill="rgba(15,10,5,0.8)" stroke="#d9a507" strokeWidth="1" />
 <line x1="250" y1="100" x2="590" y2="100" stroke="#d9a507" strokeWidth="1" strokeDasharray="5,5" />
                        <text x="420" y="115" fill="#ffe259" fontSize="10" className="font-extrabold text-center tracking-widest" textAnchor="middle">
-                         ⚠️ EMERGENCY EVACUATION PROTOCOL SUB-LAB
+                         EMERGENCY EVACUATION PROTOCOL SUB-LAB
                        </text>
 
-                        {/* ↩️ Return Back to Bookshelf area directly in game screen */}
+                        {/* Return Back to Bookshelf area directly in game screen */}
                         <g 
                           className="hs group/exit_study cursor-pointer"
                           onClick={() => setState(prev => ({ ...prev, currentRoomId: "bookshelf" }))}
                         >
                           <rect x="70" y="380" width="120" height="40" rx="4" fill="rgba(6, 12, 18, 0.95)" stroke="var(--ph-mid)" strokeWidth="1.5" className="group-hover/exit_study:stroke-bright transition-all" />
                           <rect x="74" y="384" width="112" height="32" rx="2" fill="rgba(0,0,0,0.85)" />
-                          <text x="130" y="404" fill="var(--ph-bright)" fontSize="10" fontWeight="black" textAnchor="middle" className="group-hover/exit_study:fill-[#00ffcc] select-none pointer-events-none">[ ↩️ 서가로 복귀 ]</text>
+                          <text x="130" y="404" fill="var(--ph-bright)" fontSize="10" fontWeight="black" textAnchor="middle" className="group-hover/exit_study:fill-[#00ffcc] select-none pointer-events-none">[ 서가로 복귀 ]</text>
                           <rect className="hl" x="66" y="376" width="128" height="48" rx="6" />
                         </g>
 
                         <text x="400" y="440" fill="var(--ph-bright)" fontSize="11" className="font-black text-center animate-pulse" textAnchor="middle">
-                          🚪 [ SUB-ROOM: 김정웅 교수 연구실 (대피 구역) ]
+                          [ SUB-ROOM: 김정웅 교수 연구실 (대피 구역) ]
                         </text>
                      </svg>
                    )}
@@ -2157,7 +1611,7 @@ export default function App() {
 
               
 
-                   {/* 🚇 비밀 가공 통로 및 분기 (Secret Corridor & Pipeline Passage - Legacy Disabled) */}
+                   {/* 비밀 가공 통로 및 분기 (Secret Corridor & Pipeline Passage - Legacy Disabled) */}
                    {state.currentRoomId === "secret_passage_DISABLED" && (
                      <svg viewBox="0 0 800 480" className="w-full h-full text-mid font-mono animate-fade-in">
                        {/* Heavy Industrial Dark Concrete Vault Background */}
@@ -2180,7 +1634,7 @@ export default function App() {
                        <line x1="200" y1="60" x2="200" y2="30" stroke="rgba(184,212,74,0.2)" strokeWidth="1" />
                        <line x1="600" y1="60" x2="600" y2="30" stroke="rgba(184,212,74,0.2)" strokeWidth="1" />
 
-                       {/* 🧪 LEFT GATE: SECRET LABORATORY */}
+                       {/* LEFT GATE: SECRET LABORATORY */}
                        <g 
                          className="hs group/corridor_left cursor-pointer"
                          onClick={() => setState(prev => ({ ...prev, currentRoomId: "secret" }))}
@@ -2189,7 +1643,7 @@ export default function App() {
                          <rect x="135" y="135" width="150" height="230" rx="4" fill="#010603" />
                          
                          <rect x="185" y="160" width="50" height="6" fill="#00ff66" opacity="0.3" className="animate-pulse" />
-                         <text x="210" y="220" fill="#00ff66" fontSize="24" textAnchor="middle" className="font-sans leading-none pointer-events-none">🧪</text>
+                         <FlaskConical x={194} y={196} size={32} strokeWidth={1.5} color="#00ff66" className="pointer-events-none" />
                          <text x="210" y="270" fill="var(--ph-bright)" fontSize="10.5" fontWeight="black" textAnchor="middle" className="group-hover/corridor_left:fill-bright select-none font-sans">[ 극비 밀실 ]</text>
                          <text x="210" y="290" fill="var(--ph-mid)" fontSize="8" textAnchor="middle" className="font-mono tracking-wider select-none">[ BIO_HAZARD_LAB ]</text>
                          <text x="210" y="330" fill="#00ff66" fontSize="8" textAnchor="middle" className="font-extrabold tracking-widest animate-pulse select-none font-sans">[ 진입하기 ]</text>
@@ -2197,7 +1651,7 @@ export default function App() {
                          <rect className="hl" x="114" y="114" width="192" height="272" rx="8" />
                        </g>
 
-                       {/* 📂 RIGHT GATE: PROFESSOR'S STUDY */}
+                       {/* RIGHT GATE: PROFESSOR'S STUDY */}
                        <g 
                          className="hs group/corridor_right cursor-pointer"
                          onClick={() => setState(prev => ({ ...prev, currentRoomId: "kim_study" }))}
@@ -2206,7 +1660,7 @@ export default function App() {
                          <rect x="515" y="135" width="150" height="230" rx="4" fill="#010306" />
                          
                          <rect x="565" y="160" width="50" height="6" fill="#00ccff" opacity="0.3" className="animate-pulse" />
-                         <text x="590" y="220" fill="#00ccff" fontSize="24" textAnchor="middle" className="font-sans leading-none pointer-events-none">📂</text>
+                         <DoorOpen x={574} y={196} size={32} strokeWidth={1.5} color="#00ccff" className="pointer-events-none" />
                          <text x="590" y="270" fill="var(--ph-bright)" fontSize="10.5" fontWeight="black" textAnchor="middle" className="group-hover/corridor_right:fill-bright select-none font-sans">[ 교수 연구실 ]</text>
                          <text x="590" y="290" fill="var(--ph-mid)" fontSize="8" textAnchor="middle" className="font-mono tracking-wider select-none">[ PROF_KIM_STUDY ]</text>
                          <text x="590" y="330" fill="#00ccff" fontSize="8" textAnchor="middle" className="font-extrabold tracking-widest animate-pulse select-none font-sans">[ 진입하기 ]</text>
@@ -2214,32 +1668,32 @@ export default function App() {
                          <rect className="hl" x="494" y="114" width="192" height="272" rx="8" />
                        </g>
 
-                       {/* ↩️ Return to Bookshelf Button in center bottom */}
+                       {/* Return to Bookshelf Button in center bottom */}
                        <g 
                          className="hs group/corridor_back cursor-pointer"
                          onClick={() => setState(prev => ({ ...prev, currentRoomId: "bookshelf" }))}
                        >
                          <rect x="330" y="380" width="140" height="36" rx="4" fill="rgba(10,14,20,0.95)" stroke="var(--ph-mid)" strokeWidth="1.5" className="group-hover/corridor_back:stroke-bright" />
-                         <text x="400" y="402" fill="var(--ph-bright)" fontSize="10" fontWeight="black" textAnchor="middle" className="group-hover/corridor_back:fill-[#00ffcc] select-none font-sans">[ ↩️ 서재 서가 복귀 ]</text>
+                         <text x="400" y="402" fill="var(--ph-bright)" fontSize="10" fontWeight="black" textAnchor="middle" className="group-hover/corridor_back:fill-[#00ffcc] select-none font-sans">[ 서재 서가 복귀 ]</text>
                          <rect className="hl" x="325" y="375" width="150" height="46" rx="6" />
                        </g>
 
                        <text x="400" y="445" fill="var(--ph-bright)" fontSize="11" className="font-black text-center animate-pulse" textAnchor="middle">
-                         🚇 [ CORRIDOR: 지하 가공 비밀 우회 통로 ]
+                         [ CORRIDOR: 지하 가공 비밀 우회 통로 ]
                        </text>
                      </svg>
                    )}
 
                
-                {/* DOWN NAVIGATION BAR PANEL - Retro button brackets */}
-               <div className="absolute bottom-5 inset-x-6 z-20 flex flex-col lg:flex-row gap-3 justify-between items-stretch lg:items-center bg-void/95 p-2.5 rounded-md border border-dim/50 select-none shadow-2xl">
+                {/* 이동 버튼. 장면을 가리지 않게 항상 아래에 둔다 */}
+               <div className="relative mx-3 mb-3 sm:mx-5 sm:mb-5 z-20 flex flex-col lg:flex-row gap-3 justify-between items-stretch lg:items-center bg-void/95 p-2.5 rounded-md border border-dim/50 select-none shadow-2xl">
                  <div className="flex flex-wrap gap-1.5 items-center">
                    {state.currentRoomId !== "overview" && (
                      state.currentRoomId === "kim_study" && !state.solvedPuzzles.includes("CREATURE_REPELLED") ? (
                        <div 
                          className="px-2.5 py-1.5 bg-red-950/40 border border-red-800 text-red-400 font-extrabold text-[10px] uppercase tracking-widest rounded flex items-center gap-1 animate-pulse"
                        >
-                         <Lock className="w-3 h-3" /> [ ⚠️ 탈출 장벽: 괴생명체 고립됨 ]
+                         <Lock className="w-3 h-3" /> [ 탈출 장벽: 괴생명체 고립됨 ]
                        </div>
                      ) : (
                        <button
@@ -2262,7 +1716,7 @@ export default function App() {
                            }}
                            className="px-2.5 py-1.5 bg-void border border-dim hover:text-bright hover:border-bright rounded transition-colors"
                          >
-                           [ 📚 서재 책장 ]
+                           [ 서재 책장 ]
                          </button>
                          <button 
                            onClick={() => {
@@ -2271,7 +1725,7 @@ export default function App() {
                            }}
                            className="px-2.5 py-1.5 bg-void border border-dim hover:text-bright hover:border-bright rounded transition-colors"
                          >
-                           [ 🖥️ 업무 책상 ]
+                           [ 업무 책상 ]
                          </button>
                          <button 
                            onClick={() => {
@@ -2280,7 +1734,7 @@ export default function App() {
                            }}
                            className="px-2.5 py-1.5 bg-void border border-dim hover:text-bright hover:border-bright rounded transition-colors"
                          >
-                           [ 🚪 비상 해치 ]
+                           [ 비상 해치 ]
                          </button>
                          {(state.solvedPuzzles.includes('Q02') || state.currentAct >= 4) && (
                            <>
@@ -2291,7 +1745,7 @@ export default function App() {
                                }}
                                className="px-2.5 py-1.5 bg-void border border-[#00ff66] text-[#00ff66] hover:bg-[#00ff66]/10 hover:border-[#00ff66] rounded transition-colors text-[10px] md:text-xs font-black"
                              >
-                               [ 🧪 백신 밀실 ]
+                               [ 백신 밀실 ]
                              </button>
                              <button 
                                onClick={() => {
@@ -2300,7 +1754,7 @@ export default function App() {
                                }}
                                className="px-2.5 py-1.5 bg-void border border-[#00ccff] text-[#00ccff] hover:bg-[#00ccff]/10 hover:border-[#00ccff] rounded transition-colors text-[10px] md:text-xs font-black"
                              >
-                               [ 🚪 김정웅 연구실 ]
+                               [ 김정웅 연구실 ]
                              </button>
                            </>
                          )}
@@ -2316,7 +1770,7 @@ export default function App() {
                       }}
                       className="flex-1 lg:flex-none px-3 py-1.5 border border-[#B8D44A] bg-zinc-900 hover:bg-[#B8D44A]/10 text-[#B8D44A] font-extrabold text-[10px] md:text-xs tracking-widest uppercase rounded cursor-pointer transition-all active:scale-95 flex items-center justify-center gap-1 shadow"
                     >
-                      <FileText className="w-3.5 h-3.5 text-bright" /> [ 📒 메모 수첩 ]
+                      <FileText className="w-3.5 h-3.5 text-bright" /> [ 메모 수첩 ]
                     </button>
                     <button
                       onClick={() => {
@@ -2325,7 +1779,7 @@ export default function App() {
                       }}
                       className="flex-1 lg:flex-none px-3 py-1.5 border border-dim bg-zinc-900 hover:border-bright hover:text-bright font-extrabold text-[10px] md:text-xs tracking-widest uppercase rounded cursor-pointer transition-all active:scale-95 flex items-center justify-center gap-1 shadow"
                     >
-                      <Monitor className="w-3.5 h-3.5 text-bright" /> [ 💬 CLIO 터미널 ]
+                      <Monitor className="w-3.5 h-3.5 text-bright" /> [ CLIO 터미널 ]
                     </button>
                  </div>
                </div>
@@ -2388,7 +1842,7 @@ export default function App() {
                           <Box className="w-4 h-4 text-mid" /> EVIDENCE_ARCHIVE
                         </div>
                         <span className="text-[10px] text-zinc-400 font-extrabold px-1.5 py-0.5 bg-void border border-dim/40 rounded tracking-wider">
-                          TOTAL: {state.inventory.length} ITEMS (◀ ▶ 가로 스크롤 가능)
+                          TOTAL: {state.inventory.length} ITEMS (← → 가로 스크롤 가능)
                         </span>
                       </div>
                       
@@ -2453,7 +1907,9 @@ export default function App() {
                               className="w-[96px] h-[96px] shrink-0 border border-bright bg-void/80 cursor-pointer hover:border-bright hover:shadow-[0_0_8px_rgba(184,212,74,0.4)] hover:bg-void active:scale-95 flex flex-col items-center justify-center rounded-md transition-all"
                             >
                               <div className="flex flex-col items-center p-1 w-full max-w-full overflow-hidden">
-                                {itemIcon}
+                                {ITEM_IMAGES[itemId]
+                                  ? <img src={ITEM_IMAGES[itemId]} alt="" className="w-14 h-14 object-contain mb-1" />
+                                  : itemIcon}
                                 <span className="text-[10px] text-bright font-extrabold tracking-tight text-center truncate w-full">
                                   {itemLabel}
                                 </span>
@@ -2883,7 +2339,7 @@ function ClioChat({ session, phase, onClose, onSend }: { session: any, phase: nu
               disabled={session.isProcessing}
               className="px-3 py-1.5 bg-[#10140c] text-xs font-mono font-medium rounded border border-[#B8D44A]/10 text-mid hover:text-bright hover:bg-[#1c2214] hover:border-[#B8D44A]/60 cursor-pointer transition-all duration-200"
             >
-              ⌨️ {hint}
+              {hint}
             </button>
           ))}
         </div>

@@ -299,3 +299,16 @@ button:hover, .clickable-element:hover, [role="button"]:hover {
 .hs:hover .hl {
   stroke: rgba(184, 212, 74, 0.6) !important;
 }
+
+/* 괴생명체가 매달린 듯 느리게 흔들린다 */
+@keyframes creature-sway {
+  0%, 100% { rotate: -1.2deg; }
+  50% { rotate: 1.6deg; }
+}
+.creature-sway {
+  transform-origin: 0 -60px;
+  animation: creature-sway 5s steps(12) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .creature-sway { animation: none; }
+}

@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { ITEM_IMAGES } from "../assets";
 import { X, FileText, BookOpen, Music, Calendar, Clock, User } from "lucide-react";
 
 interface DocumentModalProps {
@@ -32,7 +33,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
     switch (docId) {
       case "VHS":
         return {
-          title: "📼 VHS 비디오 테이프",
+          title: "VHS 비디오 테이프",
           meta: {
             code: "VOL-1997-1103",
             instructor: "기록 부서: LAB-317 전경 바닥",
@@ -63,7 +64,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
 
       case "JRNL":
         return {
-          title: "📔 전준현 교수의 연구 일기",
+          title: "전준현 교수의 연구 일기",
           meta: {
             code: "VOL-1997-11",
             instructor: "저자: 전준현",
@@ -94,7 +95,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
 
       case "KEY":
         return {
-          title: "🔑 마모된 서랍 열쇠",
+          title: "마모된 서랍 열쇠",
           meta: {
             code: "KEY-DESK-317",
             instructor: "소유자: 전준현",
@@ -112,7 +113,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
 
       case "NOTE":
         return {
-          title: "📄 비밀 보관함 메모",
+          title: "비밀 보관함 메모",
           meta: {
             code: "MEM-SEC-97",
             instructor: "보안등급: LAB-317 CONFIDENTIAL",
@@ -236,7 +237,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
 
       case "TAPE-31":
         return {
-          title: "📼 VHS 비디오 테이프 (TAPE-31)",
+          title: "VHS 비디오 테이프 (TAPE-31)",
           meta: {
             code: "VOL-1997-T31",
             instructor: "발견처: 암전 속 하단 전선 락",
@@ -264,7 +265,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
 
       case "code_3790":
         return {
-          title: "👁️ 눈동자 암호 메모",
+          title: "눈동자 암호 메모",
           meta: { code: "MEM-EYE-3790", instructor: "작성: 플레이어", semester: "강의계획서에서 해독" },
           body: (
             <div className="space-y-3 text-sm md:text-base leading-relaxed text-mid select-text">
@@ -277,7 +278,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
 
       case "kim_log":
         return {
-          title: "💾 김정웅 교수의 교신 로그",
+          title: "김정웅 교수의 교신 로그",
           meta: { code: "KIM-B7-1212", instructor: "발신: 김정웅", semester: "수신자 없음 // 전송 실패 4건" },
           body: (
             <div className="space-y-5 text-sm md:text-base leading-relaxed text-mid select-text">
@@ -303,7 +304,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
 
       case "Key_01":
         return {
-          title: "🔑 연구실 사물함 열쇠 (Key_01)",
+          title: "연구실 사물함 열쇠 (Key_01)",
           meta: {
             code: "KEY-CABINET-01",
             instructor: "획득처: 일기장 표지 안감",
@@ -322,7 +323,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
         const isOverlap = displayName === "김수" || displayName === "수";
         const targetNpcName = isOverlap ? "전민혁" : "김수";
         return {
-          title: `💬 ${targetNpcName}와의 PC통신 대화 기록`,
+          title: `${targetNpcName}와의 PC통신 대화 기록`,
           meta: {
             code: "CHAT-RECOVERED-317",
             instructor: "복원자: 복구 프린터 오버라이더",
@@ -354,7 +355,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
 
       case "punch_card":
         return {
-          title: "🕳️ 천공 패치 카드 (punch_card)",
+          title: "천공 패치 카드 (punch_card)",
           meta: {
             code: "PUNCH-CARD-9701",
             instructor: "보안등급: 2급 중요 기밀 보존",
@@ -375,7 +376,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
 
       case "conference_pdf":
         return {
-          title: "📑 전 교수의 학회 공동 연구자료 PDF",
+          title: "전 교수의 학회 공동 연구자료 PDF",
           meta: {
             code: "CONF-PDF-317",
             instructor: "저자: 전준현, 김수",
@@ -405,7 +406,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
 
       case "escape_kit":
         return {
-          title: "⚙️ 비상 탈출 키트 (escape_kit)",
+          title: "비상 탈출 키트 (escape_kit)",
           meta: {
             code: "EQP-ESC-1997",
             instructor: "발견 위치: 김정웅 교수 연구실",
@@ -421,7 +422,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
               </div>
               <div className="space-y-2 text-mid select-text">
                 <p className="font-extrabold text-bright border-b border-dim/20 pb-1 uppercase">
-                  ✉️ 김정웅 교수의 연구 일지 쪽지 (KIM'S HANDWRITTEN LOG)
+                  김정웅 교수의 연구 일지 쪽지 (KIM'S HANDWRITTEN LOG)
                 </p>
                 <div className="bg-[#3af]/5 border border-[#3af]/25 p-3 rounded font-mono text-xs leading-relaxed text-[#3af]">
                   <p className="mb-2"><strong>"이곳에 들어온 자들에게 알린다."</strong></p>
@@ -438,7 +439,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
 
       case "vaccine_code_1997":
         return {
-          title: "🛡️ 백신 정합 복구 코드 (vaccine_code_1997)",
+          title: "백신 정합 복구 코드 (vaccine_code_1997)",
           meta: {
             code: "VAC-DEC-1997",
             instructor: "분석 완료: 천공 카드 결합 복원",
@@ -536,6 +537,9 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
 
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto pr-1 select-text scrollbar-thin max-h-[50vh]">
+          {ITEM_IMAGES[docId] && (
+            <img src={ITEM_IMAGES[docId]} alt="" className="w-36 h-36 md:w-44 md:h-44 object-contain mx-auto mb-3" />
+          )}
           {doc.body}
         </div>
 
@@ -554,7 +558,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
                       : "border-zinc-800 text-zinc-600 bg-zinc-950/20 cursor-not-allowed"
                   }`}
                 >
-                  ◀ 이전 단서 ({currentIndex} / {inventory.length})
+                  ← 이전 단서 ({currentIndex} / {inventory.length})
                 </button>
                 <button
                   type="button"
@@ -566,7 +570,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
                       : "border-zinc-800 text-zinc-600 bg-zinc-950/20 cursor-not-allowed"
                   }`}
                 >
-                  다음 단서 ▶ ({currentIndex + 2 > inventory.length ? inventory.length : currentIndex + 2} / {inventory.length})
+                  다음 단서 → ({currentIndex + 2 > inventory.length ? inventory.length : currentIndex + 2} / {inventory.length})
                 </button>
               </>
             )}

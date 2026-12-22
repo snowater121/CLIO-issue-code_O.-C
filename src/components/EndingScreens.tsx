@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { motion } from "motion/react";
 import { X } from "lucide-react";
+import { ENDING_IMAGES } from "../assets";
 import { CLIO_BIRTHDAY, ENDINGS, EndingId, LOOP_GRAFFITI } from "../constants";
 
 const ENDING_ORDER = Object.keys(ENDINGS) as EndingId[];
@@ -145,9 +146,13 @@ export function EndingScreen({ ending, playerName, isProfessorMode, seenEndings,
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 1.5 }}
-      className="crt-screen min-h-screen w-full bg-black flex flex-col items-center justify-center p-6 font-mono select-text"
+      className="crt-screen min-h-screen w-full bg-black flex flex-col items-center font-mono select-text"
     >
-      <div className="max-w-lg w-full space-y-8 z-10 py-8">
+      <div className="relative w-full h-[38vh] md:h-[52vh] shrink-0">
+        <img src={ENDING_IMAGES[ending]} alt="" className="w-full h-full object-cover [image-rendering:pixelated]" />
+        <div className="absolute inset-0 bg-linear-to-t from-(--bg-void) via-transparent to-transparent" />
+      </div>
+      <div className="max-w-lg w-full space-y-8 z-10 px-6 pb-12 -mt-10">
         <h1 className={`text-3xl md:text-4xl font-black ${tone}`}>{title}</h1>
         <div className="space-y-4 text-sm md:text-base leading-relaxed text-zinc-300">
           {story[ending].map(line => <p key={line}>{line}</p>)}

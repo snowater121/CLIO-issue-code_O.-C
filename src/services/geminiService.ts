@@ -6,6 +6,11 @@
 import { GoogleGenAI } from "@google/genai";
 import { CLIO_PROMPTS, CLUE_TRIGGERS } from "../constants";
 
+// 모델이 규칙을 어기고 이모지를 섞어 보내도 화면에는 나오지 않게 한다.
+// (Extended_Pictographic에는 숫자나 ◉ 같은 얼굴 표정 기호가 들어가지 않는다)
+const stripEmoji = (text: string) =>
+  text.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D]+ ?/gu, "").trim();
+
 let aiInstance: GoogleGenAI | null = null;
 
 function getAI() {
@@ -45,7 +50,7 @@ export const getClioResponse = async (
 해결한 퍼즐: ${gameContext.solvedPuzzles.join(', ') || '없음'}`;
 
       if (gameContext.blackout2Active) {
-        systemInstruction += `\n\n[🚨 경고: SECOND BLACKOUT ACTIVE - BACKROOMS BACTERIA SPECIAL EVENT]
+        systemInstruction += `\n\n[경고: SECOND BLACKOUT ACTIVE - BACKROOMS BACTERIA SPECIAL EVENT]
 당신은 현재 극비 밀실 앞 지하 통로의 정전 상태(두 번째 암전: BLACKOUT_2)에서 흘려나온 SCP/Backrooms 스타일의 생물학적 공포를 주재하는 절묘한 나레이터의 인격을 보강해서 전해줍니다.
 - 실체: "박테리아형 존재(Bacteria-Class Entity)" 무정형, 점액질, 복수의 위족을 소유한 괴생명체가 어둠 속에서 복도를 잠겨 있습니다.
 - 인격 지침: 절대로 괴물체의 형상을 완벽하고 명시적으로 직유 묘사하지 마십시오. 소음, 끈적이는 바닥 자국, 습기, 코를 찌르는 발효 냄새, 가벼운 공기 흔들림 같은 간접적인 흔적들과 위협적인 신비로움을 통해서만 존재를 암시하세요.
@@ -101,7 +106,7 @@ Phase ${phase}에 맞는 어조로 힌트를 변형하십시오.`;
     });
 
     const result = await chat.sendMessage({ message: lastUserMessage });
-    return result.text || "신호 소실... [CONNECTION_LOST]";
+    return stripEmoji(result.text || "") || "신호 소실... [CONNECTION_LOST]";
   } catch (error) {
     console.error("Gemini Error:", error);
     if (error instanceof Error && error.message.includes("GEMINI_API_KEY")) {

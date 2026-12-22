@@ -220,7 +220,7 @@ export default function LobbyScreen({ userName, onEnter, onReset }: LobbyScreenP
                              style={{ color: "var(--amber-bright)" }}
                              className="text-[11px] font-bold mt-2.5 animate-pulse flex items-center gap-1.5 uppercase tracking-wide"
                            >
-                             ⚠️ 교수님 계정이 감지되었습니다
+                             교수님 계정이 감지되었습니다
                            </div>
                          )}
 
@@ -299,7 +299,7 @@ export default function LobbyScreen({ userName, onEnter, onReset }: LobbyScreenP
                 onClick={onReset}
                 className="text-xs text-bright bg-card hover:bg-void border border-bright px-6 py-3.5 rounded tracking-[0.15em] font-black uppercase transition-all duration-300 active:scale-95 cursor-pointer shadow-lg"
               >
-                [ 🚨 TERMINATE_SYSTEM_MEMORY & HARD_REBOOT ]
+                [ TERMINATE_SYSTEM_MEMORY & HARD_REBOOT ]
               </button>
             </motion.div>
           )}

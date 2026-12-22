@@ -79,7 +79,7 @@ const DECISIONS_ARCHIVE: LogItem[] = [
     section: "SESSION 03 — 퀘스트 & 게임 설계",
     decision: "강의계획서 분석, 주파수 동조, TAPE-32 재생, 개인 보관 금고, OS 루프 주소 오버라이드, 킬 스위치 최종 차단 구조 설계",
     rational: "사용자가 단순한 퍼즐 답 맞추기가 아닌, 연구실 실내의 단서들을 교차 검증하며 고대 AI와 유대감을 부수는 감정이입의 사슬 완성.",
-    result: "각 퀘스트의 2단계 힌트(Cryptic Alert ↔ Detail Specs) 및 상위 순차 가이드(LOCKED 게이트웨이) 완벽 작동."
+    result: "각 퀘스트의 2단계 힌트(Cryptic Alert → Detail Specs) 및 상위 순차 가이드(LOCKED 게이트웨이) 완벽 작동."
   },
   {
     id: "DEC-026",
@@ -505,7 +505,7 @@ export default function MainLandingPage({ onStartGame, onResetState, userName }:
             style={{ borderColor: "var(--ph-mid)", color: "var(--ph-bright)" }}
             className="px-6 py-2.5 bg-card border uppercase tracking-[0.2em] font-black text-xs transition-colors rounded shadow-md cursor-pointer hover:bg-void"
           >
-            [ 📼 SELECT TEASER TAPE FILE ]
+            [ SELECT TEASER TAPE FILE ]
           </button>
         </div>
       </div>
@@ -907,7 +907,7 @@ export default function MainLandingPage({ onStartGame, onResetState, userName }:
                   className="w-full py-4 bg-card border uppercase tracking-[0.25em] font-black text-xs transition-all flex items-center justify-center gap-2 rounded shadow-lg cursor-pointer hover:shadow-[0_0_24px_var(--glow)] active:scale-98"
                 >
                   <Activity className="w-5 h-5 animate-pulse text-bright" />
-                  [ 🎮 클리오 접속 ]
+                  [ 클리오 접속 ]
                 </button>
                 <div className="text-[9px] text-mid/60 uppercase tracking-widest text-center">
                   WARNING: SESSION CONTAINS SEVERE ANALOG DISTORTIONS & COGNITIVE COLLAPSE RISK.
@@ -983,9 +983,9 @@ export default function MainLandingPage({ onStartGame, onResetState, userName }:
               </ul>
               
               <div style={{ color: "var(--ph-dim)" }} className="text-[9.5px] font-bold uppercase tracking-wider leading-relaxed pt-1 select-text">
-                ℹ️ HOW TO OPERATE: 
+                HOW TO OPERATE: 
                 <br />
-                보내주신 전준현 연구팀의 실제 기밀 비디오(.mp4)를 이 화면 어디에나 드래그하여 드롭하시면, 브라우저 스토리지(IndexedDB)에 상시 자동 캐싱됩니다. 언제든 접속해서 브라우저를 새로고침하더라도 상시 재생이 유지됩니다. 준비가 완료되면 위의 "[ 🎮 클리오 접속 ]" 버튼을 눌러 메인 시뮬레이션으로 입장하십시오.
+                보내주신 전준현 연구팀의 실제 기밀 비디오(.mp4)를 이 화면 어디에나 드래그하여 드롭하시면, 브라우저 스토리지(IndexedDB)에 상시 자동 캐싱됩니다. 언제든 접속해서 브라우저를 새로고침하더라도 상시 재생이 유지됩니다. 준비가 완료되면 위의 "[ 클리오 접속 ]" 버튼을 눌러 메인 시뮬레이션으로 입장하십시오.
               </div>
             </div>
           </div>
@@ -1042,7 +1042,7 @@ export default function MainLandingPage({ onStartGame, onResetState, userName }:
               {/* Logs scrolling area */}
               <div className="flex-1 overflow-y-auto py-4 space-y-4 pr-1 select-text">
                 <div className="text-[11px] text-mid/80 leading-relaxed uppercase border border-dim/20 p-3 rounded bg-void mb-5 select-text">
-                  📋 <strong>연구실 기록물 백업본:</strong> 아래 자료들은 전준현 교수 연구실 붕괴 사건 조사위원회(2026-06)가 복구해낸 설계 및 스토리 노드 선택 연쇄 일람입니다. 각 조각을 클릭하면 타당성 근거 스펙을 해독 시연합니다.
+                  <strong>연구실 기록물 백업본:</strong> 아래 자료들은 전준현 교수 연구실 붕괴 사건 조사위원회(2026-06)가 복구해낸 설계 및 스토리 노드 선택 연쇄 일람입니다. 각 조각을 클릭하면 타당성 근거 스펙을 해독 시연합니다.
                 </div>
 
                 {DECISIONS_ARCHIVE.map((log) => {
@@ -1078,7 +1078,7 @@ export default function MainLandingPage({ onStartGame, onResetState, userName }:
                       </div>
 
                       <div className="text-[10px] text-dim font-bold tracking-widest uppercase">
-                        🏷️ {log.section}
+                        {log.section}
                       </div>
 
                       <AnimatePresence>
@@ -1090,15 +1090,15 @@ export default function MainLandingPage({ onStartGame, onResetState, userName }:
                             className="overflow-hidden space-y-3 pt-2 text-[12px] tracking-wide border-t border-dim/20 mt-2"
                           >
                             <div className="space-y-1">
-                              <span className="text-bright font-black uppercase text-[10px] block">📌 결정 사항 (DECISION):</span>
+                              <span className="text-bright font-black uppercase text-[10px] block">결정 사항 (DECISION):</span>
                               <p className="text-mid leading-relaxed uppercase">{log.decision}</p>
                             </div>
                             <div className="space-y-1">
-                              <span className="text-bright font-black uppercase text-[10px] block">💡 타당성 근거 (RATIONALE):</span>
+                              <span className="text-bright font-black uppercase text-[10px] block">타당성 근거 (RATIONALE):</span>
                               <p className="text-mid/90 leading-relaxed uppercase">{log.rational}</p>
                             </div>
                             <div className="space-y-1">
-                              <span className="text-bright font-black uppercase text-[10px] block">🚩 구현 결과 (RESULT):</span>
+                              <span className="text-bright font-black uppercase text-[10px] block">구현 결과 (RESULT):</span>
                               <p className="text-mid/90 leading-relaxed uppercase">{log.result}</p>
                             </div>
                           </motion.div>
@@ -1172,7 +1172,7 @@ function SimulationTrailerFeed({ currentTime, userName }: SimulationTrailerFeedP
       {isGlitching && (
         <div className="absolute inset-0 bg-void z-50 flex items-center justify-center">
           <div className="text-[var(--ph-bright)] animate-pulse tracking-[0.25em] text-xs font-black uppercase text-center select-text">
-            ⚡ TRACKING GAIN RECOVERY // CRT_FLUX_SYNC ⚡
+            TRACKING GAIN RECOVERY // CRT_FLUX_SYNC 
           </div>
           <div className="absolute inset-0 bg-[rgba(143,175,42,0.15)] pointer-events-none mix-blend-color-dodge filter invert animate-ping" />
         </div>
@@ -1273,7 +1273,7 @@ function SimulationTrailerFeed({ currentTime, userName }: SimulationTrailerFeedP
           <div className="absolute inset-0 opacity-10 bg-[radial-gradient(var(--ph-bright)_1px,_transparent_1.5px)] [background-size:8px_8px] z-10" />
 
           <div className="flex justify-between items-center text-[9px] font-bold text-red-signal border-b border-red-500/30 pb-1.5 select-text">
-            <span className="animate-pulse">⚠️ ALARM CODE: 0X8D90 (O&gt;C) ⚠️</span>
+            <span className="animate-pulse">ALARM CODE: 0X8D90 (O&gt;C) </span>
             <span>SECTOR: CONTROL_STATION</span>
           </div>
 

@@ -195,7 +195,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
     `태그 분석: [SESSION: ${playerLabel}] [TARGET: MINKYU_CHAT_MUTATION_SUCCESS]`,
     "CLIO 백스테이지 관찰: 팀원 분열 의심을 유도하여 이탈하지 못하도록 차단 완료.",
     "■ CLIO 코어 오버헤드: 폭주 노이즈 유출 차단을 위해 로그 세그먼트 전위 변수 오프셋 진행.",
-    "CLIO: '어머... 네트워크 프린터가 오작동했나 봐요... 금방 로그 라벨 지우고 Segment B에서 A로 리셋할게요! 🙂'"
+    "CLIO: '어머... 네트워크 프린터가 오작동했나 봐요... 금방 로그 라벨 지우고 Segment B에서 A로 리셋할게요! :)'"
   ];
 
   const runPrinter = () => {
@@ -397,10 +397,10 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
               {/* Phase visual state helper */}
               <div className="text-center w-full">
                 <span className="text-[10.5px] text-[#B8D44A] font-mono tracking-wide bg-bright/5 px-2.5 py-1.5 rounded border border-[#B8D44A]/15 block">
-                  {activeStep === 0 && "👁️ SLOT 1 (3시 방향): 모니터의 우측을 바라보며 '3'을 가집니다."}
-                  {activeStep === 1 && "👁️ SLOT 2 (7시 방향): 모니터의 아래 왼쪽을 비스듬히 노리며 '7'을 가집니다."}
-                  {activeStep === 2 && "👁️ SLOT 3 (9시 방향): 모니터의 우측에서 반전되어 좌측을 쏘아보며 '9'를 가집니다."}
-                  {activeStep === 3 && "👁️ SLOT 4 (12시 방향): 정수리 위 허공을 치켜뜨며 '0'시(12시)를 가집니다."}
+                  {activeStep === 0 && "SLOT 1 (3시 방향): 모니터의 우측을 바라보며 '3'을 가집니다."}
+                  {activeStep === 1 && "SLOT 2 (7시 방향): 모니터의 아래 왼쪽을 비스듬히 노리며 '7'을 가집니다."}
+                  {activeStep === 2 && "SLOT 3 (9시 방향): 모니터의 우측에서 반전되어 좌측을 쏘아보며 '9'를 가집니다."}
+                  {activeStep === 3 && "SLOT 4 (12시 방향): 정수리 위 허공을 치켜뜨며 '0'시(12시)를 가집니다."}
                 </span>
               </div>
             </div>
@@ -456,13 +456,13 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
                 onClick={handleQ01Reset}
                 className="text-[11px] font-black tracking-widest text-[#B8D44A]/80 bg-void border border-dim px-3 py-2 hover:border-[#B8D44A] hover:text-bright transition-all rounded cursor-pointer"
               >
-                🔄 [RESET_MATRIX]
+                [RESET_MATRIX]
               </button>
               <button 
                 onClick={() => onOpenDoc && onOpenDoc("syllabus_1997")}
                 className="text-[11px] font-black tracking-widest text-[#B8D44A] bg-void border border-dim px-4 py-2 hover:border-[#B8D44A] hover:bg-card transition-all rounded cursor-pointer"
               >
-                📄 [실제 강의계획서 원본 조회]
+                [실제 강의계획서 원본 조회]
               </button>
             </div>
           </div>
@@ -508,7 +508,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
                 className="w-full border border-[#B8D44A]/50 bg-neutral-900 rounded p-5 relative overflow-y-auto max-h-[300px] flex flex-col gap-4 font-normal"
               >
                 <div className="flex justify-between items-center border-b border-zinc-700 pb-2">
-                  <span className="text-xs text-[#B8D44A] font-extrabold uppercase">📔 전 교수의 연구 안전 통제 일지 (diary_37)</span>
+                  <span className="text-xs text-[#B8D44A] font-extrabold uppercase">전 교수의 연구 안전 통제 일지 (diary_37)</span>
                   <span className="text-[10px] text-zinc-500 font-bold">PAGE 37 / PAGE_RESTORED</span>
                 </div>
 
@@ -530,7 +530,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
                     onClick={takeDiaryReward}
                     className="flex items-center gap-2 px-4 py-2 text-xs font-black text-bright bg-void border border-[#B8D44A] hover:bg-[#B8D44A]/10 transition-all rounded shadow"
                   >
-                    <Key className="w-4 h-4 animate-bounce" /> [ 🔑 사물함 열쇠 및 연구 일지 획득하기 ]
+                    <Key className="w-4 h-4 animate-bounce" /> [ 사물함 열쇠 및 연구 일지 획득하기 ]
                   </button>
                 </div>
               </motion.div>
@@ -655,7 +655,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
                 onClick={handleBookReset}
                 className="text-[11px] font-black tracking-widest text-[#B8D44A]/80 bg-void border border-dim px-4 py-2 hover:border-[#B8D44A] hover:text-bright transition-all rounded cursor-pointer"
               >
-                🔄 [RESET_BOOKSHELF]
+                [RESET_BOOKSHELF]
               </button>
             </div>
 
@@ -667,7 +667,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
                   style={{ color: "var(--ph-bright)" }}
                   className="font-black text-sm uppercase tracking-widest text-center animate-pulse pt-2"
                 >
-                  🔊 쿠구구궁... 서재 벽이 양옆으로 갈라지며 [SECRET 밀실] 통로가 노출되었습니다!
+                  쿠구구궁... 서재 벽이 양옆으로 갈라지며 [SECRET 밀실] 통로가 노출되었습니다!
                 </motion.div>
               )}
             </AnimatePresence>
@@ -679,7 +679,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
           <div className="space-y-6 flex flex-col items-center w-full">
             <div className="text-center space-y-2">
               <h3 className="text-base font-extrabold text-[#00ffcc] tracking-widest uppercase">
-                ⚡ [ CENTRAL CLIO TERMINAL: 클리오 제어 장치 ]
+                [ CENTRAL CLIO TERMINAL: 클리오 제어 장치 ]
               </h3>
               <p className="text-xs text-mid leading-relaxed max-w-2xl px-4 text-center">
                 CLIO 파일 전송을 관리하는 가상 디바이스가 차단되어 있습니다. 지금까지 교정 안에서 수집한 4가지의 단서를 모두 슬롯에 끼워 금고를 열고, 학회 연구자료를 꺼내십시오.
@@ -692,15 +692,15 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
               <div className="space-y-4 border border-dim/30 bg-void/50 p-4 rounded-lg flex flex-col justify-between">
                 <div>
                   <span className="text-[10px] text-[#00ffcc] font-extrabold uppercase tracking-widest mb-2.5 block">
-                    🛠️ FRAME SLOTS & SIGNATURE PORT (전자기 소켓 장착란)
+                    FRAME SLOTS & SIGNATURE PORT (전자기 소켓 장착란)
                   </span>
                   
                   <div className="space-y-3">
                     {[
-                      { id: "diary_37", name: "📔 전 교수의 연구 안전 일지", key: "diary_37", desc: "전 교수의 보안 예방 기록과 친필 일기장 파일" },
-                      { id: "kakao_log", name: "💬 PC통신 대화 기록", key: "kakao_log", desc: "복구 프린터로 출력한 팀원들의 대화방 기록" },
-                      { id: "kim_log", name: "💾 김정웅의 고립 교신 채팅 로그", key: "kim_log", desc: "지하 연구실 기기 장치에 남아 있던 교신 로그 파일" },
-                      { id: "escape_kit", name: "📦 비상 대피용 탈출 키트", key: "escape_kit", desc: "비상 수납고 캐비닛에서 획득한 탈출용 생존 도구 세트" }
+                      { id: "diary_37", name: "전 교수의 연구 안전 일지", key: "diary_37", desc: "전 교수의 보안 예방 기록과 친필 일기장 파일" },
+                      { id: "kakao_log", name: "PC통신 대화 기록", key: "kakao_log", desc: "복구 프린터로 출력한 팀원들의 대화방 기록" },
+                      { id: "kim_log", name: "김정웅의 고립 교신 채팅 로그", key: "kim_log", desc: "지하 연구실 기기 장치에 남아 있던 교신 로그 파일" },
+                      { id: "escape_kit", name: "비상 대피용 탈출 키트", key: "escape_kit", desc: "비상 수납고 캐비닛에서 획득한 탈출용 생존 도구 세트" }
                     ].map(slot => {
                       const hasItem = inventory.includes(slot.key);
                       const isInserted = q09Slots[slot.key];
@@ -789,10 +789,10 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
                       strokeWidth="1.5" 
                     />
                     
-                    {/* Center Lock Icon or Sparkle Text */}
-                    <text x="100" y="84" fill={Object.values(q09Slots).every(Boolean) ? "#00ffcc" : "var(--ph-dim)"} fontSize="11" fontWeight="black" textAnchor="middle" className="pointer-events-none">
-                      {Object.values(q09Slots).every(Boolean) ? "⚡" : "🔒"}
-                    </text>
+                    {/* Center lock icon */}
+                    {Object.values(q09Slots).every(Boolean)
+                      ? <Unlock x={92} y={72} size={16} color="#00ffcc" className="pointer-events-none" />
+                      : <Lock x={92} y={72} size={16} color="var(--ph-mid)" className="pointer-events-none" />}
 
                     {/* Left Top Node: diary_37 */}
                     <line x1="40" y1="40" x2="80" y2="68" stroke={q09Slots.diary_37 ? "#00ffcc" : "var(--ph-dark)"} strokeWidth={q09Slots.diary_37 ? "2" : "1"} />
@@ -849,11 +849,11 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
                       }}
                       className="w-full py-2.5 bg-[#00ffcc] text-void text-xs font-black tracking-widest hover:bg-emerald-400 cursor-pointer rounded transition-all transform hover:scale-[1.02] active:scale-95 text-center flex items-center justify-center gap-2"
                     >
-                      <Unlock className="w-4 h-4 animate-bounce text-void" /> [ ⚡ 클리오 핵심 복합 제어장치 비활성화 및 승인 ]
+                      <Unlock className="w-4 h-4 animate-bounce text-void" /> [ 클리오 핵심 복합 제어장치 비활성화 및 승인 ]
                     </button>
                   ) : (
                     <div className="w-full py-2.5 bg-void border border-dashed border-red-900/40 text-red-500 text-[10.5px] uppercase tracking-wider text-center font-black animate-pulse rounded select-none">
-                      ⚠️ 모든 증거 데이터를 마우스 클릭 삽입하여 소켓을 활성화해야 합니다.
+                      모든 증거 데이터를 마우스 클릭 삽입하여 소켓을 활성화해야 합니다.
                     </div>
                   )}
                 </div>
@@ -873,7 +873,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
             {/* Interactive Grid Overlay Panel (Synthesized from User Request) */}
             <div className="w-full max-w-sm bg-void/50 border border-dim/35 p-4 rounded-md space-y-3">
               <div className="text-[10px] text-[#E8B84A] font-bold uppercase tracking-widest text-center">
-                [ DOCUMENT DIGIT GRID - 📑 1997_CONFERENCE_VACCIN_SPECS_FINAL ]
+                [ DOCUMENT DIGIT GRID - 1997_CONFERENCE_VACCIN_SPECS_FINAL ]
               </div>
               
               <div className="grid grid-cols-8 gap-2 max-w-[280px] mx-auto py-1">
@@ -899,7 +899,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
               {/* Status info from user request */}
               {(punchCardAligned || q21Overlapped) && (
                 <p className="text-[11px] text-center text-[#E8B84A] font-mono font-bold animate-pulse tracking-wide select-none">
-                  🔓 [ DECRYPTION KEY UNLOCKED: 1997 ]
+                  [ DECRYPTION KEY UNLOCKED: 1997 ]
                 </p>
               )}
             </div>
@@ -915,7 +915,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
               {/* Static Background File: Conference PDF representation */}
               <div className="absolute inset-4 border border-[#3b4712] bg-[#0c1105]/70 rounded p-4 font-mono select-none pointer-events-none text-[11px] leading-relaxed text-zinc-400">
                 <div className="flex justify-between items-center border-b border-dim/35 pb-1 mb-2">
-                  <span className="text-[10px] text-bright font-extrabold uppercase">📑 1997_CONFERENCE_VACCIN_SPECS_FINAL.PDF</span>
+                  <span className="text-[10px] text-bright font-extrabold uppercase">1997_CONFERENCE_VACCIN_SPECS_FINAL.PDF</span>
                   <span className="text-[9px] text-[#A6C43A] font-bold">PAGE 1</span>
                 </div>
                 <div className="space-y-2 select-none tracking-wider text-[10px]">
@@ -1001,7 +1001,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
                 </div>
 
                 <div className="text-[7.5px] text-[#B8D44A]/60 font-black text-center animate-pulse">
-                  {punchCardAligned ? "[ 🔒 최종 암호 발견! 1997 ]" : "◀ 마우스로 드래그하여 맞추세요 ▶"}
+                  {punchCardAligned ? "[ 최종 암호 발견! 1997 ]" : "← 마우스로 드래그하여 맞추세요 →"}
                 </div>
               </div>
             </div>
