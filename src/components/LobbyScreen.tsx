@@ -5,13 +5,14 @@ import { audioSynth } from "../services/audioService";
 
 interface LobbyScreenProps {
   userName: string | null;
+  loopCount: number;
   onEnter: (name: string) => void;
   onReset?: () => void;
 }
 
 const PROFESSOR_NAMES_LOWER = ["전준현", "준현", "교수님", "선생님", "prof", "professor"];
 
-export default function LobbyScreen({ userName, onEnter, onReset }: LobbyScreenProps) {
+export default function LobbyScreen({ userName, loopCount, onEnter, onReset }: LobbyScreenProps) {
   const [inputName, setInputName] = useState(userName ? userName.split(" (")[0] : "");
   const [studentId, setStudentId] = useState(userName && userName.includes(" (") ? userName.split(" (")[1].replace(")", "") : "");
   const [isEnteringName, setIsEnteringName] = useState(!userName);
@@ -41,7 +42,7 @@ export default function LobbyScreen({ userName, onEnter, onReset }: LobbyScreenP
     "CLIO BROADCAST SYSTEM — INITIALIZING...",
     "SIGNAL CHECK: ██████████ OK",
     "TAPE-33 DETECTED — REC READY",
-    "LOOP_COUNT: 008",
+    `LOOP_COUNT: ${String(loopCount).padStart(3, "0")}`,
     "EPISODE 1 — STANDBY"
   ];
 

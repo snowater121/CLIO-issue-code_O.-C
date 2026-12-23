@@ -45,6 +45,9 @@ export interface ClioInterrupt {
   priority: 'low' | 'high';      // high면 현재 행동 중단
 }
 
+/** 지하 통로에서의 상태. in/out은 건너는 중, inside는 연구실에 들어와 있는 동안이다. */
+export type Passage = "none" | "in" | "inside" | "out";
+
 export interface GameState {
   userName: string | null;
   isProfessorMode: boolean;
@@ -65,12 +68,14 @@ export interface GameState {
     killSwitchUsed: boolean;
   };
   ending: EndingId | null;
+  /** 바로 앞 반복이 끝난 방식. 첫 플레이라면 없다. */
+  lastEnding?: EndingId | "TIMEOUT" | null;
   timeRemaining: number;
   activeInterrupt: ClioInterrupt | null;
   firedInterrupts: string[];
-  blackout2Active?: boolean;
-  threatLevel?: number;
-  hideLocation?: string | null;
+  passage: Passage;
+  /** CLIO의 마지막 질문에 잘못 답한 횟수 */
+  farewellMisses?: number;
 }
 
 export interface LogEntry {

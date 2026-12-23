@@ -306,11 +306,63 @@ button:hover, .clickable-element:hover, [role="button"]:hover {
   50% { rotate: 1.6deg; }
 }
 .creature-sway {
-  transform-origin: 0 -60px;
+  transform-origin: 50% 10%;
   animation: creature-sway 5s steps(12) infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .creature-sway { animation: none; }
+}
+
+/* 말하는 동안 화면 간섭처럼 어긋난다 */
+@keyframes creature-jitter {
+  0%, 82%, 100% { translate: 0 0; }
+  84% { translate: 2.5% 0; }
+  88% { translate: -3% 0.6%; }
+  92% { translate: 1% -0.6%; }
+}
+.creature-jitter {
+  animation: creature-sway 5s steps(12) infinite, creature-jitter 1.7s steps(1) infinite;
+}
+/* 강의계획서의 이름 위로 빨간 줄이 조금씩 그어진다 */
+@keyframes strike-name { from { scale: 0 1; } }
+.strike-name { transform-origin: 0 50%; animation: strike-name 3.5s steps(14) 0.8s both; }
+/* 브라운관이 꺼지듯 한 줄로 접혀 사라진다 */
+@keyframes broadcast-off {
+  0% { filter: brightness(1.5); scale: 1 1; opacity: 1; }
+  35% { filter: brightness(3) blur(1px); scale: 1 1; opacity: 1; }
+  70% { filter: brightness(7) blur(2px); scale: 0.7 0.012; opacity: 1; }
+  100% { filter: brightness(9) blur(3px); scale: 0 0.004; opacity: 0; }
+}
+.broadcast-off { transform-origin: 50% 40%; animation: broadcast-off 2.6s cubic-bezier(0.7, 0, 0.3, 1) 0.4s both; }
+@keyframes voice-fading { 50% { opacity: 0.25; } }
+.voice-fading { animation: voice-fading 0.22s steps(1) infinite; }
+/* 전등이 몇 번 떨다가 나가고(out), 떨다가 들어온다(on) */
+@keyframes power-out {
+  0%, 12%, 26%, 45% { opacity: 0; }
+  8%, 18%, 38%, 60% { opacity: 0.95; }
+  100% { opacity: 0.35; }
+}
+.power-out { animation: power-out 1.4s steps(1) both; }
+@keyframes power-on {
+  0%, 20%, 46% { opacity: 0.9; }
+  12%, 34% { opacity: 0.15; }
+  70%, 100% { opacity: 0; }
+}
+.power-on { animation: power-on 0.9s steps(1) both; }
+/* 사물함 바로 앞을 한 걸음씩 끊기며 지나간다 */
+@keyframes locker-pass {
+  from { left: 105%; translate: 0 0; }
+  to { left: -5%; translate: -100% 0; }
+}
+.locker-pass { animation: locker-pass 3s steps(9) both; }
+/* 사물함 문틈으로 내다보는 시야 */
+.locker-slats { background: repeating-linear-gradient(to bottom, #050403 0 9%, transparent 9% 16.6%); }
+@media (prefers-reduced-motion: reduce) {
+  .creature-jitter, .voice-fading, .strike-name, .locker-pass { animation: none; }
+  .locker-pass { left: 50%; translate: -50% 0; }
+  .power-out { animation: none; opacity: 0.35; }
+  .power-on { animation: none; opacity: 0; }
+  .broadcast-off { animation: none; opacity: 0; }
 }
 
 /* 다음에 갈 곳을 알리는 빛. 접촉이 나쁜 전구처럼 3초에 두 번 켜진다. */

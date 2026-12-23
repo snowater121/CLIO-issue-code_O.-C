@@ -15,14 +15,14 @@ interface QuestPanelProps {
 const TACTICAL_OBJECTIVES: Record<string, string> = {
   Q11: "연구실 바닥에 떨어진 테이프를 챙긴다.",
   Q00: "정전된 연구실에서 비상 배터리 레버를 찾는다.",
-  Q01: "강의계획서의 눈동자가 가리키는 네 자리 번호를 읽어 낸다.",
-  Q06: "서재에서 자물쇠가 달린 일기장을 찾아 연다.",
+  Q01: "강의계획서와 CLIO의 눈을 살펴 책상 단말기의 번호를 알아낸다.",
+  Q06: "전 교수의 메모를 단서로 서재의 일기장을 연다.",
   Q04: "일기장에서 나온 열쇠가 맞는 곳을 찾는다.",
-  Q16: "팀원들이 나눈 대화 기록을 인쇄한다.",
-  Q02: "뒤섞인 책을 바로잡아 책장 뒤를 연다.",
+  Q16: "팀원들의 대화에서 CLIO가 고쳐 쓴 세 줄을 찾는다.",
+  Q02: "전 교수가 CLIO에게 읽어 준 순서대로 책을 꽂는다.",
   Q23: "지하 통로를 지나 김정웅 교수의 연구실을 조사한다.",
-  Q09: "증거 네 개를 모아 극비 밀실의 제어 장치를 푼다.",
-  Q21: "학회 연구자료와 천공 카드를 겹쳐 숨은 번호를 읽는다.",
+  Q09: "글귀에 맞는 물건을 끼워 극비 밀실의 제어 장치를 푼다.",
+  Q21: "천공 카드를 맞는 줄과 칸에 겹쳐 숨은 번호를 읽는다.",
   Q29: "3분 안에 비상 해치에서 CLIO를 어떻게 할지 정한다."
 };
 
@@ -64,12 +64,12 @@ export default function QuestPanel({ state, currentRoomId, blackoutTriggered }: 
     <div className="flex-1 flex flex-col min-h-0 bg-card border border-dim rounded-md shadow-lg p-5">
       {/* Title */}
       <div className="text-sm text-bright font-black mb-4 flex items-center gap-2 border-b border-dim pb-2.5 uppercase tracking-widest">
-        <AlertCircle className="w-4 h-4 text-bright" /> Security_Override_Ops.log
+        <AlertCircle className="w-4 h-4 text-bright" /> 조사 목록
       </div>
 
       {/* Quest list */}
       <div className="flex-1 overflow-y-auto space-y-3.5 pr-2 custom-scrollbar">
-        {QUESTS.map((quest, idx) => {
+        {QUESTS.map((quest) => {
           const status = getQuestStatus(quest.id, state, blackoutTriggered);
           
           // Completely hide Q00 if it is locked (not yet triggered)
@@ -92,8 +92,8 @@ export default function QuestPanel({ state, currentRoomId, blackoutTriggered }: 
           if (status === 'locked') {
             dotColorClass = "text-stone-700";
             itemStyle = { opacity: 0.35 };
-            stateText = "LOCKED";
-            displayTitle = `[제 ${idx + 1} 프로토콜: 대기 상태]`;
+            stateText = "";
+            displayTitle = "아직 알 수 없음";
           } else if (status === 'active') {
             dotColorClass = "text-bright"; // green/bright dot
             dotAnimClass = "animate-pulse-dot inline-block";
@@ -128,7 +128,7 @@ export default function QuestPanel({ state, currentRoomId, blackoutTriggered }: 
                   </span>
                 </div>
                 {stateText && (
-                  <span className="text-[11.5px] md:text-xs text-bright font-black tracking-widest animate-pulse">
+                  <span className="shrink-0 whitespace-nowrap text-[11.5px] md:text-xs text-bright font-black tracking-widest animate-pulse">
                     {stateText}
                   </span>
                 )}
@@ -153,7 +153,7 @@ export default function QuestPanel({ state, currentRoomId, blackoutTriggered }: 
                         <div className="flex flex-col gap-2.5">
                           {/* Rich concept objective */}
                           <p className="text-[12.5px] text-mid/95 font-bold leading-relaxed border-l-2 border-bright/30 pl-2.5">
-                            {TACTICAL_OBJECTIVES[quest.id] || "탐색 목표: 주변의 힌트를 바탕으로 단서를 해독하세요."}
+                            {TACTICAL_OBJECTIVES[quest.id] || "주변을 살펴보세요."}
                           </p>
 
                           {/* Reveal detailed hint block */}
@@ -165,10 +165,7 @@ export default function QuestPanel({ state, currentRoomId, blackoutTriggered }: 
                             >
                               <span className="flex items-center gap-1">
                                 {isHintRevealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                                {isHintRevealed ? "도움말 접기 [CLOSE]" : "상세 도움말 읽기 [REVEAL]"}
-                              </span>
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-dim/20 text-mid border border-dim/30 hover:border-bright">
-                                {isHintRevealed ? "HIDE" : "REVEAL"}
+                                {isHintRevealed ? "도움말 접기" : "도움말 보기"}
                               </span>
                             </button>
                             
@@ -190,17 +187,17 @@ export default function QuestPanel({ state, currentRoomId, blackoutTriggered }: 
       </div>
 
       {/* Statistics */}
-      <div className="mt-4 pt-3 border-t border-dim flex items-center justify-between text-xs font-bold tracking-wider select-none font-mono">
-        <span className="uppercase text-dim">Task_Stats:</span>
-        <div className="flex gap-4">
+      <div className="mt-4 pt-3 border-t border-dim flex items-center justify-between text-xs xl:max-2xl:text-[11px] font-bold select-none font-mono">
+        <span className="uppercase text-dim">진행</span>
+        <div className="flex gap-4 xl:max-2xl:gap-2">
           <span style={{ color: "var(--ph-mid)" }}>
-            SOLVED: {solvedCount}
+            해결 {solvedCount}
           </span>
           <span style={{ color: "var(--ph-dark)" }}>
-            ACTIVE: {activeCount}
+            진행 중 {activeCount}
           </span>
           <span style={{ color: "var(--ph-dark)" }}>
-            LOCKED: {lockedCount}
+            남음 {lockedCount}
           </span>
         </div>
       </div>

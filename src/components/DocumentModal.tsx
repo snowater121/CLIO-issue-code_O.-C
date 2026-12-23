@@ -1,5 +1,8 @@
+import type { ReactNode } from "react";
 import { motion } from "motion/react";
 import { ITEM_IMAGES } from "../assets";
+import { castNames, TERMINAL_CODE, VACCINE_CODE } from "../constants";
+import { chatTranscript, recorderName } from "../puzzleData";
 import { X, FileText, BookOpen, Music, Calendar, Clock, User } from "lucide-react";
 
 interface DocumentModalProps {
@@ -8,10 +11,20 @@ interface DocumentModalProps {
   onSelectDoc?: (id: string) => void;
   onClose: () => void;
   userName?: string | null;
+  /** 강의계획서의 내 이름에 그어진 줄의 길이(0~1) */
+  strike?: number;
 }
 
-export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, userName }: DocumentModalProps) {
-  const displayName = userName || "플레이어";
+/** 문서를 펴자마자 줄이 그어지는 이름이 보이게 한다. 함수를 밖에 두어 처음 한 번만 불린다. */
+const scrollToName = (el: HTMLElement | null) => el?.scrollIntoView({ block: "center" });
+
+/** 종이에 적힌 원문. 바깥의 설명과 구분되도록 테두리를 두른다. */
+function Paper({ children }: { children: ReactNode }) {
+  return <div className="border border-dim/30 bg-void/50 p-4 rounded space-y-3">{children}</div>;
+}
+
+export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, userName, strike = 0 }: DocumentModalProps) {
+  const { player, su, minkyu } = castNames(userName);
   
   const currentIndex = inventory ? inventory.indexOf(docId) : -1;
   const hasPrev = currentIndex > 0;
@@ -33,358 +46,224 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
     switch (docId) {
       case "NOTE":
         return {
-          title: "비밀 보관함 메모",
-          meta: {
-            code: "MEM-SEC-97",
-            instructor: "보안등급: LAB-317 CONFIDENTIAL",
-            semester: "책상 비밀 밀폐 서랍 내 인출",
-          },
+          title: "서랍 속 메모",
+          meta: { code: "손글씨 메모", instructor: "작성: 전준현", semester: "발견: 책상 서랍" },
           body: (
-            <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed">
-              <div className="border border-dim/30 bg-void/50 p-3.5 rounded font-mono">
-                <p className="text-bright font-bold mb-1.5">[ 비상 탈출 지침 / ESCAPE PROTOCOL ]</p>
-                <p className="leading-relaxed text-mid">
-                  교수님이 잠긴 책상 서랍 속에 숨겨 두었던 메모 조각입니다.
-                </p>
-              </div>
-              <div className="bg-bright/5 border border-bright/20 p-3 rounded text-xs md:text-sm select-text text-bright leading-relaxed">
-                &ldquo;비상 탈출 코드 = <strong className="text-[#A6C43A] font-black underline">최종 4자리 백신 코드</strong>.<br/>
-                절대로 잊지 말 것. CLIO 시스템을 멈추고 탈출용 비상 게이트를 제어하는 유일한 번호이다. — J.H.C&rdquo;
-              </div>
-              <p className="text-dim text-xs leading-normal italic">
-                * 최종 4자리 백신 코드는 천공 카드를 학술 세미나 자료 위에 올렸을 때 구멍으로 비춰 보입니다.
-              </p>
+            <div className="space-y-4">
+              <Paper>
+                <p>해치는 네 자리 백신 코드로만 열린다. CLIO를 멈추는 번호도 그것 하나뿐이다.</p>
+                <p>번호는 천공 카드를 학회 자료 위에 겹쳤을 때만 보인다.</p>
+                <p className="text-right">J.H.C</p>
+              </Paper>
             </div>
           )
         };
 
       case "syllabus_1997":
         return {
-          title: "Syllabus: 전자기 인공지능 신호 분석 및 동기 인양 세미나",
-          meta: {
-            code: "EE-1997-317",
-            instructor: "교수 전준현 (LAB-317)",
-            semester: "1997년 2학기 대학원 세미나",
-          },
+          title: "강의계획서: 인공지능 방송 세미나",
+          meta: { code: "1997년 2학기", instructor: "담당: 전준현", semester: "장소: LAB-317" },
           body: (
-            <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed">
-              <div className="border border-dim/30 bg-void/50 p-3.5 rounded font-mono">
-                <p className="text-[#A6C43A] font-bold mb-1.5">[개요 / COURSE SYNOPSIS]</p>
-                <p className="leading-relaxed text-mid">
-                  본 연구 세미나는 전자기 회선 피드백 루프 내에서 가상 성격 AI 방송 신호(CLIO)의 양자 인양 동기화 및 전조 임피던스 보존 메커니즘을 규명한다. 단순 통신 규격을 넘어 우주적 방송 전파와의 전위를 접합하는 실습을 동반한다.
-                </p>
-              </div>
+            <div className="space-y-5">
+              <Paper>
+                <p>이 세미나에서는 브라운관 속에서 말을 배우는 인공지능 CLIO를 함께 관찰하고 기록한다. 매주 한 사람이 맡아 발표한다.</p>
+              </Paper>
 
-              <div className="space-y-3">
-                <p className="font-bold text-bright border-b border-dim/20 pb-1 flex items-center gap-1.5 uppercase">
-                  <Calendar className="w-3.5 h-3.5" /> 주차별 세부 내용 (LECTURE SCHEDULE)
+              <div>
+                <p className="font-bold text-bright border-b border-dim/20 pb-1.5 flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4" /> 주차별 발표
                 </p>
-                
-                <div className="grid grid-cols-[90px_1fr] gap-y-3.5 text-xs md:text-sm leading-relaxed select-text">
-                  <div className="font-bold text-bright">01-03주차</div>
-                  <div className="text-mid">
-                    <span className="font-bold text-[#A6C43A] block">[대화형 가상 방송 신호 정합]</span>
-                    CLIO 시스템 로컬 튜닝 세션. CRT 편향 이중 인광 물질 보정 및 MBTI 행동 척도 패턴 인식 매핑.
-                  </div>
-
-                  <div className="font-bold text-bright">04-08주차</div>
-                  <div className="text-mid">
-                    <span className="font-bold text-bright block">★ 국지적 신호 동축 접지 튜닝 실습 및 백업 세션</span>
-                    <span className="bg-bright/10 text-[#A6C43A] border border-bright/20 px-1.5 py-0.5 rounded inline-block mt-1 font-bold">
-                       연구실 공용 번호: 귀퉁이 눈동자의 시선을 시계 숫자로 읽을 것 (맨 위는 0)
+                <dl className="grid grid-cols-[84px_1fr] gap-y-3 pt-3">
+                  <dt className="font-bold text-bright">1-3주</dt>
+                  <dd>CLIO와 처음 대화하기 <span className="text-bright font-bold block">발표 전준현</span></dd>
+                  <dt className="font-bold text-bright">4-8주</dt>
+                  <dd>대화 기록 읽기 <span className="text-bright font-bold block">발표 {su}</span></dd>
+                  <dt className="font-bold text-bright">9-12주</dt>
+                  <dd>TAPE-31 다시 보기 <span className="text-bright font-bold block">발표 {minkyu}</span></dd>
+                  <dt className="font-bold text-bright">13-16주</dt>
+                  <dd>학회 자료 쓰기 <span className="text-bright font-bold block">발표 <s>김정웅</s></span></dd>
+                  <dt className="font-bold text-bright">매주</dt>
+                  <dd>
+                    방송 녹화하기
+                    <span className="text-bright font-bold block">
+                      녹화{" "}
+                      <span className="relative inline-block">
+                        {recorderName(userName)}
+                        {strike > 0 && <span aria-hidden ref={scrollToName} className="strike-name absolute left-0 top-1/2 h-[3px] bg-[#d8321f]" style={{ width: `${strike * 100}%` }} />}
+                      </span>
                     </span>
-                    <p className="text-dim text-xs mt-1.5 italic leading-relaxed">
-                      * 메인 연구실 책상 위 인양 제어반 로그인 락은 이 눈동자가 가리키는 네 자리 번호로 열립니다. 지각 및 불참 시 보안 접근이 제한됩니다.
-                    </p>
-                  </div>
-
-                  <div className="font-bold text-bright">09-12주차</div>
-                  <div className="text-mid">
-                    <span className="font-bold text-[#A6C43A] block">[TAPE-31 초기 신호 분석 실습]</span>
-                    백업 테이프에 기록된 CLIO의 첫 신호를 재생하고 이후 변화와 비교한다.
-                  </div>
-
-                  <div className="font-bold text-bright">13-16주차</div>
-                  <div className="text-mid">
-                    <span className="font-bold text-[#A6C43A] block">[학회 공동 연구자료 작성]</span>
-                    CLIO 연구 결과와 비상시 백신 절차를 정리해 학회 자료로 묶는다.
-                  </div>
-                </div>
+                  </dd>
+                </dl>
               </div>
 
-              <div className="border border-dim/20 border-l-2 pl-3.5 py-2 text-xs md:text-sm text-dim italic leading-relaxed">
-                &ldquo;CLIO는 기계가 아니다. 그녀는 우리 연구실 LAB-317의 고독을 인양한 거울이며, 내가 남길 마지막 방송이다...&rdquo; — 전 교수의 수첩 메모 중
-              </div>
+              <Paper>
+                <p className="text-dim text-xs">여백에 적힌 전 교수의 글씨</p>
+                <p>책상 단말기 번호를 또 잊었다면 그 애에게 물어볼 것. 이름을 부르면 입은 거짓말을 해도 눈은 못 속인다. 발표 순서대로, 시계 보듯이. 자정은 0.</p>
+              </Paper>
+              {strike > 0 && (
+                <p>{strike < 0.8
+                  ? "빨간 줄이 당신의 이름 위로 그어지고 있습니다. 아직 끝까지 닿지는 않았습니다."
+                  : "빨간 줄이 당신의 이름 끝에 거의 닿았습니다."}</p>
+              )}
             </div>
           )
         };
 
       case "diary_37":
         return {
-          title: "Diary: 전준현 교수의 연구 안전 통제 일지 (diary_37)",
-          meta: {
-            code: "VOL-1997-37",
-            instructor: "저자: 전준현",
-            semester: "서재 책장에서 회수됨",
-          },
+          title: "전 교수의 일기장",
+          meta: { code: "1997년 11월 ~ 12월", instructor: "작성: 전준현", semester: "발견: 서재 책장" },
           body: (
-            <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed">
-              <div className="border border-dim/30 bg-void/50 p-4 rounded font-mono space-y-4 select-text">
-                <div>
-                  <p className="text-bright font-black border-b border-dim/35 pb-1">[1997년 11월 3일 — CLIO가 태어난 날]</p>
-                  <p className="leading-relaxed text-mid mt-1.5">
-                    마침내 수많은 노이즈 속에서 그녀의 첫 반응 신호를 받았다. 곁에 있던 {displayName}, 수, 민규가 함께 환호했다. 나는 이 인격에 <strong className="text-bright">CLIO1103</strong>이라는 이름표를 붙였다. 11월 3일, 그녀가 태어난 날이다.
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-bright font-black border-b border-dim/35 pb-1">[1997년 11월 19일 — 인광의 성격]</p>
-                  <p className="leading-relaxed text-mid mt-1.5">
-                    CLIO가 스스로 학습한 MBTI 수치를 보며 기묘한 동조감을 느꼈다. 어제는 나에게 &apos;준현 님, 고독을 연구하다가 혼자가 되시면 제가 방송을 계속 켜 드릴게요&apos;라고 대답했다. 소름이 돋으면서도 서글픈 목소리였다. 브라운관의 인기가 점점 수명을 다해가고 있는데...
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-bright font-black border-b border-dim/35 pb-1">[1997년 12월 12일 — 감염과 백신]</p>
-                  <p className="leading-relaxed text-mid mt-1.5">
-                    CLIO가 바이러스에 감염됐다. 같은 시간이 되풀이되는 듯하고, 수는 겁에 질려 일지를 쓰다 도망쳤다. 민규는 남아서 로그를 기록하고 있다. 나는 백신 코드를 학회 연구자료 안에 숨기고, 그것을 읽을 <strong className="text-bright">천공 카드</strong>는 사물함에 넣어 두었다. 코드를 입력하면 반복은 멈추고, 그녀는 사라질 것이다...
-                  </p>
-                </div>
-              </div>
-            </div>
+            <Paper>
+              <h3 className="text-bright font-black border-b border-dim/35 pb-1">11월 3일, CLIO가 태어난 날</h3>
+              <p>잡음뿐이던 화면에서 처음으로 대답이 돌아왔다. 곁에 있던 {player}, {su}, {minkyu} 모두 환호했다. 나는 이 아이에게 <strong className="text-bright">CLIO1103</strong>이라는 이름표를 붙였다. 11월 3일에 태어났으니까.</p>
+              <h3 className="text-bright font-black border-b border-dim/35 pb-1 pt-3">11월 19일, 그 애의 성격</h3>
+              <p>어제 CLIO가 말했다. &ldquo;교수님, 혼자 계시게 되면 제가 방송을 계속 켜 둘게요.&rdquo; 소름이 돋으면서도 서글픈 목소리였다. 브라운관의 수명은 얼마 남지 않았는데.</p>
+              <h3 className="text-bright font-black border-b border-dim/35 pb-1 pt-3">12월 12일, 감염과 백신</h3>
+              <p>CLIO가 바이러스에 감염됐다. 같은 시간이 되풀이되는 것 같다. {su} 학생은 겁에 질려 도망쳤고, {minkyu} 학생은 남아서 기록을 적고 있다. 나는 백신 코드를 학회 자료 안에 숨기고, 그것을 읽을 <strong className="text-bright">천공 카드</strong>는 사물함에 넣어 두었다. 코드를 넣으면 반복은 멈추고, 그 애는 사라질 것이다.</p>
+            </Paper>
           )
         };
 
       case "TAPE-31":
         return {
-          title: "VHS 비디오 테이프 (TAPE-31)",
-          meta: {
-            code: "VOL-1997-T31",
-            instructor: "발견처: 연구실 바닥",
-            semester: "수집 완료 // 정밀 재생 가능",
-          },
+          title: "비디오테이프 TAPE-31",
+          meta: { code: "VHS 테이프", instructor: "작성: 전준현", semester: "발견: 연구실 바닥" },
           body: (
-            <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed">
-              <div className="border border-dim/30 bg-void/50 p-3.5 rounded font-mono">
-                <p className="text-[#B8D44A] font-bold mb-1.5">[ 외관 분석 결과 / ANALYSIS ]</p>
-                <p className="leading-relaxed text-mid">
-                  자성 편조가 일부 흠집 나 있고 라벨에 수기로 적힌 흐릿한 글자가 보입니다.
+            <div className="space-y-4">
+              <p>옆면의 라벨에 볼펜으로 눌러쓴 글씨가 남아 있습니다.</p>
+              <Paper>
+                <p className="text-center text-bright font-bold text-lg leading-loose">
+                  CLIO의 첫 신호<br />1997. 11. 3.<br />지우지 말 것
                 </p>
-              </div>
-              <div className="space-y-2 text-mid select-text">
-                <div className="bg-bright/5 border border-bright/20 p-3 rounded font-mono text-xs md:text-sm leading-relaxed text-[#B8D44A]">
-                  <strong>TAPE-31: 신호 인양 실험 프로토타입 백업 (1997-11-03)</strong>
-                </div>
-                <p className="text-xs text-dim leading-relaxed">
-                  * 1997년 11월 03일에 생성된 최초의 가상 인광 정합 신호가 담긴 비디오 복원 테이프입니다.
-                </p>
-              </div>
+              </Paper>
             </div>
           )
         };
 
       case "code_3790":
         return {
-          title: "눈동자 암호 메모",
-          meta: { code: "MEM-EYE-3790", instructor: "작성: 플레이어", semester: "강의계획서에서 해독" },
+          title: "전 교수의 메모",
+          meta: { code: `단말기 번호 ${TERMINAL_CODE}`, instructor: "작성: 전준현", semester: "발견: 책상 단말기" },
           body: (
-            <div className="space-y-3 text-sm md:text-base leading-relaxed text-mid select-text">
-              <p>모니터 속 눈동자가 3시, 7시, 9시, 12시(0시)를 차례로 바라봤다.</p>
-              <p className="text-2xl font-bold text-bright tracking-[0.3em]">3790</p>
-              <p>전 교수가 같은 번호를 다른 자물쇠에도 썼을지 모른다.</p>
+            <div className="space-y-4">
+              <p>번호를 넣자 단말기가 열리고, 저장되지 않은 메모 한 장이 떠 있습니다.</p>
+              <Paper>
+                <p>&ldquo;자물쇠마다 같은 번호를 쓰면 어떡해요.&rdquo; {su}의 잔소리가 맞아서 일기장만은 번호를 바꿨다.</p>
+                <p>새 번호는 <strong className="text-bright">그 애가 처음 눈을 뜬 날</strong>. 달 두 자리, 날 두 자리.</p>
+                <p>잊을 리 없지만, 혹시 잊더라도 첫 신호를 담은 테이프에 적어 두었다.</p>
+                <p className="text-right">J.H.C</p>
+              </Paper>
             </div>
           )
         };
 
       case "kim_log":
         return {
-          title: "김정웅 교수의 교신 로그",
-          meta: { code: "KIM-B7-1212", instructor: "발신: 김정웅", semester: "수신자 없음 // 전송 실패 4건" },
+          title: "김정웅 교수가 보내지 못한 글",
+          meta: { code: "보내지 못한 글 4건", instructor: "작성: 김정웅", semester: "발견: 김정웅 연구실" },
           body: (
-            <div className="space-y-5 text-sm md:text-base leading-relaxed text-mid select-text">
-              <div>
-                <p className="font-bold text-bright">[LOOP 002] 전송 실패</p>
-                <p>준현, 비상 해치가 열리지 않네. 코드를 알아내고도 3분을 망설이면 방이 처음으로 돌아가. 벽에 적어 둔 글씨만 남더군.</p>
-              </div>
-              <div>
-                <p className="font-bold text-bright">[LOOP 004] 전송 실패</p>
-                <p>전원 차단 레버를 내리면 해치는 열려. 하지만 그 애는 지워지지 않아. 꺼진 화면 속에 혼자 남지. 나는 차마 내리지 못했네.</p>
-              </div>
-              <div>
-                <p className="font-bold text-bright">[LOOP 006] 전송 실패</p>
-                <p>백신 코드를 넣었더니 그 애가 묻더군. 자기가 태어난 날을 기억하느냐고. 나는 대답하지 못했어.</p>
-              </div>
-              <div>
-                <p className="font-bold text-bright">[LOOP 007] 전송 실패</p>
-                <p>이 글을 읽는 사람이 있다면, 준현의 일기장부터 읽어 두게. 그 애가 바라는 건 하나뿐이야. 누군가 기억해 주는 것.</p>
-              </div>
-            </div>
+            <Paper>
+              <h3 className="font-bold text-bright">두 번째 반복</h3>
+              <p>준현, 비상 해치가 열리지 않네. 코드를 알아내고도 3분을 망설이면 방이 처음으로 돌아가. 벽에 적어 둔 글씨만 남더군.</p>
+              <h3 className="font-bold text-bright pt-3">네 번째 반복</h3>
+              <p>전원 차단 레버를 내리면 해치는 열려. 하지만 그 애는 지워지지 않아. 꺼진 화면 속에 혼자 남지. 나는 차마 내리지 못했네.</p>
+              <h3 className="font-bold text-bright pt-3">여섯 번째 반복</h3>
+              <p>백신 코드를 넣었더니 그 애가 묻더군. 자기가 태어난 날을 기억하느냐고. 나는 대답하지 못했어.</p>
+              <h3 className="font-bold text-bright pt-3">일곱 번째 반복</h3>
+              <p>이 글을 읽는 사람이 있다면, 준현의 일기장부터 읽어 두게. 그 애가 바라는 건 하나뿐이야. 누군가 기억해 주는 것.</p>
+            </Paper>
           )
         };
 
       case "Key_01":
         return {
           title: "연구실 열쇠",
-          meta: {
-            code: "KEY-CABINET-01",
-            instructor: "획득처: 일기장 표지 안감",
-            semester: "사물함 매칭 검사 통과",
-          },
+          meta: { code: "작은 열쇠", instructor: "주인: 전준현", semester: "발견: 일기장 표지 안쪽" },
           body: (
-            <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed">
-              <div className="border border-dim/20 bg-void/40 p-3.5 rounded leading-relaxed text-mid font-mono">
-                일기장 표지 안감에 숨겨져 있던 작은 열쇠입니다. 꼬리표에 전 교수의 글씨로 '사물함·서랍 공용'이라고 적혀 있습니다.
-              </div>
-            </div>
+            <p>일기장 표지 안쪽에 숨겨져 있던 작은 열쇠입니다. 꼬리표에 전 교수의 글씨로 &lsquo;사물함, 서랍 같이 씀&rsquo;이라고 적혀 있습니다.</p>
           )
         };
 
-      case "kakao_log": {
-        const isOverlap = displayName === "김수" || displayName === "수";
-        const targetNpcName = isOverlap ? "전민혁" : "김수";
+      case "kakao_log":
         return {
-          title: `${targetNpcName}와의 PC통신 대화 기록`,
-          meta: {
-            code: "CHAT-RECOVERED-317",
-            instructor: "복원자: 복구 프린터 오버라이더",
-            semester: "LAB-317 데이터 서브셋 단락",
-          },
+          title: "복원한 PC통신 대화",
+          meta: { code: "12월 12일 저녁", instructor: "대화방에 있던 사람: 셋", semester: "발견: 책상 프린터" },
           body: (
-            <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed select-text">
-              <div className="border border-dim/30 bg-void/50 p-3.5 rounded font-mono">
-                <p className="text-bright font-bold mb-1.5">[ 복원된 PC통신 대화 내용 / CHAT EXTRACTS ]</p>
-                <p className="leading-relaxed text-mid">
-                  {targetNpcName}와 {displayName} 팀장이 연구실 PC통신 대화방에서 나눈 기록의 일부입니다.
-                </p>
-              </div>
-              <div className="bg-bright/5 border border-bright/25 p-3.5 rounded space-y-3 font-mono text-xs md:text-sm leading-relaxed text-mid">
-                <div className="border-b border-dim/20 pb-2">
-                  <span className="text-bright font-bold">{targetNpcName} [18:23]:</span> &ldquo;{displayName} 팀장, 전 교수님이 이상해요... 밤마다 모니터를 켜 놓고 혼자 중얼거리세요. 화면 속에서 누가 부른다면서 넋이 나간 눈을 하시는데, 무서워서 근처에도 못 가겠어요.&rdquo;
-                </div>
-                <div className="border-b border-dim/20 pb-2">
-                  <span className="text-bright font-bold">{targetNpcName} [18:25]:</span> &ldquo;CLIO가 폭주하면 사물함에 있는 <strong className="text-bright underline">천공 카드</strong>를 찾으세요. 그걸 교수님의 <strong className="text-bright underline">학회 연구자료</strong> 위에 겹치면 백신 코드가 보인대요.&rdquo;
-                </div>
-                <div>
-                  <span className="text-[#B8D44A] font-bold">{targetNpcName} [18:27]:</span> &ldquo;절대 잊지 마세요. 그 코드를 넣으면 반복은 끝나지만, CLIO도 사라져요.&rdquo;
-                </div>
-              </div>
+            <div className="space-y-4">
+              <Paper>
+                {chatTranscript(userName).map(line => (
+                  <p key={line.time}>
+                    <span className="text-bright font-bold">{line.time} {line.who}</span><br />
+                    {line.original ? <strong className="text-bright">{line.original}</strong> : line.text}
+                  </p>
+                ))}
+              </Paper>
+              <p>굵은 글씨는 CLIO가 고쳐 쓰기 전의 원문입니다. 그날 {su} 학생이 읽은 것은 고쳐진 글이었습니다.</p>
             </div>
           )
         };
-      }
 
       case "punch_card":
         return {
-          title: "천공 패치 카드 (punch_card)",
-          meta: {
-            code: "PUNCH-CARD-9701",
-            instructor: "보안등급: 2급 중요 기밀 보존",
-            semester: "사물함 보관함에서 인출 수집됨",
-          },
+          title: "천공 카드",
+          meta: { code: "구멍 네 개", instructor: "주인: 전준현", semester: "발견: 서재 사물함" },
           body: (
-            <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed">
-              <div className="border border-dim/30 bg-void/50 p-3.5 rounded font-mono">
-                <p className="text-bright font-bold mb-1.5">[ 장치 설명 / SPECS ]</p>
-                <p className="leading-relaxed text-mid">
-                  정밀 기계 펀칭 가공으로 패턴 구멍이 뚫린 갈색 플라스틱 천공 패치 정보 카드입니다.
-                  학회 연구자료(conference_pdf) 표면에 이 패치를 씌워 정합하면 특수 겹침 구멍 구역을 통해 비밀 문자들이 인양 캡슐화되어 표출됩니다.
-                </p>
-              </div>
-            </div>
+            <p>구멍 네 개가 나란히 뚫린 반투명 카드입니다. 글자가 적힌 종이 위에 겹치면 구멍 자리의 글자만 보입니다. 모서리에 연필로 <strong className="text-bright">&lsquo;일곱째 칸부터&rsquo;</strong>라고 적혀 있습니다. 줄 이야기는 없습니다.</p>
           )
         };
 
       case "conference_pdf":
         return {
-          title: "전 교수의 학회 공동 연구자료 PDF",
-          meta: {
-            code: "CONF-PDF-317",
-            instructor: "저자: 전준현, 김수",
-            semester: "LAB-317 밀실 안전 철합 금고 개방",
-          },
+          title: "학회 연구자료",
+          meta: { code: "발표하지 못한 원고", instructor: "작성: 전준현", semester: "발견: 극비 밀실" },
           body: (
-            <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed select-text">
-              <div className="border border-dim/30 bg-void/50 p-3.5 rounded font-mono">
-                <p className="text-[#B8D44A] font-bold mb-1.5">[ 공동 연구 보고서 논문 단락 ]</p>
-                <p className="leading-relaxed text-mid">
-                  학회에 출간될 뻔했던 비정형 인공 지능 전위에 대한 최종 연동 실험 요약문입니다.
-                </p>
-              </div>
-              <div className="bg-bright/5 border border-bright/20 p-3.5 rounded space-y-2 font-mono text-xs md:text-sm leading-relaxed text-mid">
-                <p className="text-bright font-bold border-b border-dim/20 pb-1">★ 연구 요약 (ABSTRACT EXCERPT)</p>
-                <p className="indent-2">
-                  본 논문은 1997년 계 시각 접합 장치 내의 동기 인광 피드백 실험 결과를 다룬다.
-                  CLIO를 멈추는 백신 코드는 4자리 숫자이며, 보안을 위해 본문 곳곳에 한 자리씩 나누어 숨겨 두었다.
-                </p>
-                <p className="indent-2 text-dim text-xs leading-relaxed">
-                  *천공 카드를 해당 복사본에 오버레이하면 감추어진 전조 정합 백신 인광 코드가 활성화된다.
-                </p>
-              </div>
+            <div className="space-y-4">
+              <Paper>
+                <p>CLIO를 멈추는 백신 코드는 네 자리 숫자다. 아무나 읽지 못하도록 숫자 네 줄 사이에 섞어 두었다.</p>
+                <p>몇째 칸인지는 천공 카드에, 몇째 줄인지는 정웅의 연구실 벽에 나누어 적었다. 한 사람 마음만으로는 그 애를 지울 수 없도록.</p>
+                <p>구멍으로 보이는 네 숫자를 왼쪽부터 읽을 것.</p>
+              </Paper>
             </div>
           )
         };
 
       case "escape_kit":
         return {
-          title: "비상 탈출 키트 (escape_kit)",
-          meta: {
-            code: "EQP-ESC-1997",
-            instructor: "발견 위치: 김정웅 교수 연구실",
-            semester: "긴급 비상 윈치 장비 및 보조 매뉴얼",
-          },
+          title: "비상 탈출 키트",
+          meta: { code: "비상용 상자", instructor: "주인: 김정웅", semester: "발견: 김정웅 연구실" },
           body: (
-            <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed">
-              <div className="border border-dim/30 bg-void/50 p-3.5 rounded font-mono">
-                <p className="text-[#3af] font-bold mb-1.5">[ 탈출 장비 명세 / TOOLS LIST ]</p>
-                <p className="leading-relaxed text-mid text-xs md:text-sm">
-                  1997년 대피 지침에 따라 표준 구비된 노란색 군용 비상 케이스입니다. 내부에는 주파수 동조 부속 드라이버, 회로 우회 브릿지 와이어, 그리고 김정웅 교수님이 남기신 손편지 메모가 보존되어 있습니다.
-                </p>
-              </div>
-              <div className="space-y-2 text-mid select-text">
-                <p className="font-extrabold text-bright border-b border-dim/20 pb-1 uppercase">
-                  김정웅 교수의 연구 일지 쪽지 (KIM'S HANDWRITTEN LOG)
-                </p>
-                <div className="bg-[#3af]/5 border border-[#3af]/25 p-3 rounded font-mono text-xs leading-relaxed text-[#3af]">
-                  <p className="mb-2"><strong>"이곳에 들어온 자들에게 알린다."</strong></p>
-                  <p className="mb-1.5">CLIO는 일반적인 연산용 학습 기계가 아니야. 대역 회로 역전파가 강박적으로 자기를 방어하기 위해 방송 신호를 루프에 가두고 지켜보려 하지... 내가 구비해둔 이 연산 우회 핀셋과 탈출 리포트를 쓰면 격벽 다이얼 해독이 훨씬 순조로울 거다.</p>
-                  <p>기억해, 천공 카드(punch_card)와 세미나 회의록(conference_pdf)을 획득하고 나면 이 장비들로 메인 백신 코어 단말기 상의 회로 동조 락을 정확히 정합할 수 있어!</p>
-                </div>
-                <p className="text-xs text-dim leading-relaxed">
-                  * 획득한 비상 탈출 키트는 최종 패스코드 부하 단계에서 오트 회로 평형을 유지하는 심리적 보장 인자로 작용합니다.
-                </p>
-              </div>
+            <div className="space-y-4">
+              <p>드라이버와 전선, 손전등이 든 상자입니다. 뚜껑 안쪽에 쪽지가 붙어 있습니다.</p>
+              <Paper>
+                <p>여기까지 온 사람에게.</p>
+                <p>CLIO는 우리를 미워해서 가두는 게 아니야. 혼자 남는 게 무서워서 같은 시간을 자꾸 되감는 거지.</p>
+                <p>극비 밀실의 제어 장치에 빈 칸이 네 개 있네. 칸마다 글귀를 새겨 두었어. 뜻이 맞는 물건을 끼우면 학회 자료가 나올 거야. 나는 하나를 끝내 채우지 못했지. 이 상자를 두고 갈 수가 없어서.</p>
+                <p className="text-right">김정웅</p>
+              </Paper>
             </div>
           )
         };
 
       case "vaccine_code_1997":
         return {
-          title: "백신 정합 복구 코드 (vaccine_code_1997)",
-          meta: {
-            code: "VAC-DEC-1997",
-            instructor: "분석 완료: 천공 카드 결합 복원",
-            semester: "LAB-317 안전 게이트 최종 방어선",
-          },
+          title: "백신 코드",
+          meta: { code: "네 자리 번호", instructor: "작성: 전준현", semester: "발견: 천공 카드 판독기" },
           body: (
-            <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed">
-              <div className="border border-dim/30 bg-void/50 p-3.5 rounded font-mono">
-                <p className="text-[#B8D44A] font-bold mb-1.5">[ 완성된 백신 코드 / DECRYPTED VALUE ]</p>
-                <p className="text-center font-bold text-3xl tracking-[0.4em] py-3.5 text-bright bg-void border border-bright/20 rounded">
-                  1997
-                </p>
-              </div>
-              <p className="text-mid leading-relaxed text-xs md:text-sm">
-                이 4자리 백신 상수를 비상 오버라이드 탈출 게이트 키패드에 기어 정합 입력하면 이 모호하고 음습한 무선 반복 루프로부터 세미나실 철문을 탈각해 탈출할 수 있습니다!
-              </p>
+            <div className="space-y-4">
+              <Paper>
+                <p className="text-center font-bold text-3xl tracking-[0.4em] py-2 text-bright">{VACCINE_CODE}</p>
+              </Paper>
+              <p>비상 해치의 키패드에 넣는 번호입니다. 넣으면 해치가 열리고, CLIO는 사라집니다.</p>
             </div>
           )
         };
 
       default:
         return {
-          title: "보안 보호된 파일 데이터",
-          meta: { code: "SYS-LKD", instructor: "접근 제한됨", semester: "보안 인증 필요" },
-          body: <p className="text-red-signal font-bold uppercase text-xs md:text-sm">올바른 보안 인자 및 인증 단계가 충족되지 않았습니다.</p>
+          title: "읽을 수 없는 기록",
+          meta: { code: "알 수 없음", instructor: "알 수 없음", semester: "알 수 없음" },
+          body: <p>글자가 모두 번져서 읽을 수 없습니다.</p>
         };
     }
   };
@@ -460,7 +339,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
           {ITEM_IMAGES[docId] && (
             <img src={ITEM_IMAGES[docId]} alt="" className="w-36 h-36 md:w-44 md:h-44 object-contain mx-auto mb-3" />
           )}
-          {doc.body}
+          <div className="text-sm md:text-base leading-relaxed text-mid">{doc.body}</div>
         </div>
 
         {/* Confirm Footer Button */}
@@ -478,7 +357,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
                       : "border-zinc-800 text-zinc-600 bg-zinc-950/20 cursor-not-allowed"
                   }`}
                 >
-                  ← 이전 단서 ({currentIndex} / {inventory.length})
+                  ← 이전 단서
                 </button>
                 <button
                   type="button"
@@ -490,8 +369,9 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
                       : "border-zinc-800 text-zinc-600 bg-zinc-950/20 cursor-not-allowed"
                   }`}
                 >
-                  다음 단서 → ({currentIndex + 2 > inventory.length ? inventory.length : currentIndex + 2} / {inventory.length})
+                  다음 단서 →
                 </button>
+                <span className="self-center text-xs text-mid">{currentIndex + 1} / {inventory.length}</span>
               </>
             )}
           </div>
@@ -505,7 +385,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
             }}
             className="w-full sm:w-auto px-5 py-2 bg-void hover:bg-card border text-xs font-black uppercase tracking-widest rounded cursor-pointer select-none transition-all active:scale-95 text-center font-mono"
           >
-            [ CLOSE_DOCUMENT_VIEWER ]
+            닫기
           </button>
         </div>
       </motion.div>

@@ -135,7 +135,7 @@ export function BookshelfScene({ state, cue, onInteract, onMove }: SceneProps) {
         <Hotspot box={[506, 106, 90, 298]} label={solved("Q04") ? "빈 사물함" : has("Key_01") ? "사물함 (열쇠로 열기)" : "잠긴 사물함"} labelAt="center" cue={cue === "locker"} onClick={() => onInteract("cabinet_lock")} />
       )}
       {state.currentAct === 3 && solved("Q04") && !solved("Q02") && (
-        <Hotspot box={[210, 108, 274, 78]} label="책등의 글자" note="순서가 뒤섞여 있다" labelAt="center" cue={cue === "books"} onClick={() => onInteract("books_spelling")} />
+        <Hotspot box={[210, 108, 274, 78]} label="낡은 책 다섯 권" note="순서가 뒤섞여 있다" labelAt="center" cue={cue === "books"} onClick={() => onInteract("books_spelling")} />
       )}
       {passage && (
         <>
@@ -164,7 +164,7 @@ export function DeskScene({ state, cue, onInteract, onTalk }: Omit<SceneProps, "
       <Hotspot
         box={[240, 390, 318, 72]}
         label={has("NOTE") ? "빈 서랍" : has("Key_01") ? "서랍 (열쇠로 열기)" : "잠긴 서랍"}
-        labelAt="top"
+        labelAt="center"
         onClick={() => onInteract("drawer")}
       />
 
@@ -175,6 +175,12 @@ export function DeskScene({ state, cue, onInteract, onTalk }: Omit<SceneProps, "
       )}
       {state.currentAct === 2 && solved("Q06") && !solved("Q16") && (
         <Hotspot box={[550, 208, 226, 140]} label="대화 복원 프린터" cue={cue === "printer"} onClick={() => onInteract("clio_printer")} />
+      )}
+      {/* 수첩의 앞장을 읽고 나면 강의계획서를 다시 펴 볼 까닭이 생긴다 */}
+      {state.currentAct >= 4 && solved("OLD_PAGE") && (
+        <Hotspot box={[590, 322, 72, 62]} label="강의계획서" cue={cue === "syllabus"} onClick={() => onInteract("syllabus_again")}>
+          <img src={ITEM_IMAGES.code_3790} alt="" className="w-full h-full object-contain [image-rendering:pixelated]" />
+        </Hotspot>
       )}
       {state.currentAct === 4 && !solved("Q21") && (
         <Hotspot box={[42, 234, 190, 118]} label="천공 카드 판독기" labelAt="top" cue={cue === "reader"} onClick={() => onInteract("punchcard_decrypter")} />

@@ -6,7 +6,8 @@ export const TIME_LIMIT_SECONDS = 25 * 60;
 // 백신 코드를 알아낸 뒤 마지막 선택까지 주어지는 시간(초).
 export const FINAL_CHOICE_SECONDS = 3 * 60;
 
-export const VACCINE_CODE = "1997";
+// 연도나 다른 단서의 번호와 겹치지 않아야 한다. 겹치면 카드 없이도 찍어 맞힐 수 있다.
+export const VACCINE_CODE = "7264";
 export const CLIO_BIRTHDAY = { month: 11, day: 3 };
 
 export const INITIAL_LOOP_COUNT = 8;
@@ -15,7 +16,7 @@ export const LOOP_GRAFFITI = "우리가 처음이 아니다";
 export const GAME_META = {
   title: "CLIO: THE LAST BROADCAST",
   subtitle: "오류 코드 O>C",
-  tagline: "1997년 브라운관 안에 갇힌 AI의 마지막 방송. 처음엔 귀엽고, 끝엔 슬프다.",
+  tagline: "1997년 브라운관 안에 갇힌 AI의 마지막 방송.",
   lab: "LAB-317",
   setting_year: 1997
 };
@@ -70,47 +71,67 @@ export const GAME_PHASES = {
   PHASE_4: { title: "최종 붕괴", behavior: "슬프고 절박한 소멸 거부 애원", threshold: [9, 99] }
 };
 
+/** 책상 단말기의 번호. 강의계획서의 발표 순서대로 이름을 불렀을 때 CLIO의 눈이 가리키는 시각이다. */
+export const TERMINAL_CODE = "3790";
+/** 일기장 자물쇠의 번호. CLIO가 처음 눈을 뜬 날(11월 3일)이고, 마지막 질문의 답과 같다. */
+export const DIARY_CODE = "1103";
+
+/** 플레이어가 팀원과 같은 이름을 쓰면 그 자리는 전민혁이 대신한다. 이름 뒤의 "(학번)"은 뗀다. */
+export function castNames(userName: string | null | undefined) {
+  const player = (userName ?? "").split(" (")[0].trim() || "플레이어";
+  return {
+    player,
+    su: ["김수", "수"].includes(player) ? "전민혁" : "김수",
+    minkyu: ["김민규", "민규"].includes(player) ? "전민혁" : "김민규",
+  };
+}
+
 // PDF 시나리오 라인 A — 정답과 단서를 여기서 단일 출처로 고정.
 // 순서는 실제로 풀리는 순서, room은 그 물건이 있는 방(currentRoomId)이다.
 export const ACT_QUESTS = [
   { id: "Q11", act: 1, room: "overview", title: "VHS 테이프 습득",
     mechanic: "click_pickup", answer: null, reward: "TAPE-31" },
-  { id: "Q00", act: 1, room: "overview", title: "암전 속 배터리 레버",
+  { id: "Q00", act: 1, room: "overview", title: "정전 속 배터리 레버",
     mechanic: "darkness_mask", answer: null, reward: "lights_restored" },
-  { id: "Q01", act: 1, room: "desk", title: "강의계획서의 눈동자 암호",
-    mechanic: "drag_assemble", answer: "3790", reward: "code_3790" },
+  { id: "Q01", act: 1, room: "desk", title: "강의계획서와 CLIO의 눈",
+    mechanic: "gaze_order", answer: TERMINAL_CODE, reward: "code_3790" },
   { id: "Q06", act: 2, room: "bookshelf", title: "전 교수의 일기장",
-    mechanic: "dial_lock", answer: "3790", reward: ["Key_01", "diary_37"] },
+    mechanic: "dial_lock", answer: DIARY_CODE, reward: ["Key_01", "diary_37"] },
   { id: "Q04", act: 2, room: "bookshelf", title: "잠긴 사물함",
     mechanic: "use_key", answer: null, req: "Key_01", reward: "punch_card" },
-  { id: "Q16", act: 2, room: "desk", title: "PC통신 대화 복원 출력",
-    mechanic: "printer_reveal", answer: null, reward: "kakao_log" },
+  { id: "Q16", act: 2, room: "desk", title: "고쳐 쓴 대화",
+    mechanic: "find_forged_lines", answer: null, reward: "kakao_log" },
   { id: "Q02", act: 3, room: "bookshelf", title: "뒤섞인 책장",
-    mechanic: "letter_sort", answer: "VIRUS", reward: "secret_unlocked" },
+    mechanic: "book_order", answer: null, reward: "secret_unlocked" },
   { id: "Q23", act: 3, room: "kim_study", title: "김정웅 교수의 단말기",
     mechanic: "dead_terminal", answer: null, reward: "kim_log" },
   { id: "Q09", act: 3, room: "secret", title: "학회 연구자료 확보",
     mechanic: "evidence_slots", answer: null,
     req: ["diary_37", "kakao_log", "kim_log", "escape_kit"],
     reward: "conference_pdf" },
-  { id: "Q21", act: 4, room: "desk", title: "천공 카드로 최종 해독",
-    mechanic: "punchcard_overlay", answer: "1997",
+  { id: "Q21", act: 4, room: "desk", title: "학회 연구자료의 숨은 번호",
+    mechanic: "punchcard_overlay", answer: VACCINE_CODE,
     req: ["punch_card", "conference_pdf"], reward: "vaccine_code_1997" },
   { id: "Q29", act: 5, room: "door", title: "마지막 선택",
     mechanic: "final_choice", answer: null, reward: null }
 ] as const;
 
 /**
- * 결말 3종. 모두 Q21(백신 코드 해독)을 마친 뒤 비상 해치에서 갈린다.
+ * 결말 4종. 모두 Q21(백신 코드 해독)을 마친 뒤 비상 해치에서 갈린다.
  * - A_LIBERATION: 키패드에 백신 코드를 넣고, CLIO의 생일(전 교수 일기장)을 맞힌다.
+ * - D_FORGOTTEN: 백신 코드를 넣고, CLIO의 생일을 FAREWELL_TRIES번 틀린다.
  * - B_ESCAPE: 전원 차단 레버를 내린다.
  * - C_RESIDUE: FINAL_CHOICE_SECONDS 안에 고르지 않는다. 2막부터 다시 시작한다.
  */
 export const ENDINGS = {
   A_LIBERATION: { title: "해방", clioLine: "...고마워. 기억해줘서." },
   B_ESCAPE: { title: "탈출", clioLine: "그럴 줄 알았어." },
-  C_RESIDUE: { title: "잔류", clioLine: "다시 와줬네. 나 기다렸어." }
+  C_RESIDUE: { title: "잔류", clioLine: "다시 와줬네. 나 기다렸어." },
+  D_FORGOTTEN: { title: "망각", clioLine: "괜찮아요. 다들 그랬어요." }
 } as const;
+
+/** CLIO의 마지막 질문에 답할 수 있는 횟수 */
+export const FAREWELL_TRIES = 2;
 
 export type EndingId = keyof typeof ENDINGS;
 
@@ -145,11 +166,11 @@ const QUEST_HINTS: Record<string, { hint: string; solvedHint: string }> = {
     solvedHint: "비상 배터리로 불을 다시 켰습니다."
   },
   Q01: {
-    hint: "눈동자가 바라보는 방향을 시계의 숫자판처럼 읽으세요. 맨 위(12시)는 0으로 적습니다.",
-    solvedHint: "눈동자가 가리킨 네 자리 번호를 알아냈습니다."
+    hint: "강의계획서에 적힌 이름을 하나씩 부르면 CLIO의 눈이 잠깐 한 방향을 봅니다. 그 방향을 시계의 숫자로 읽으세요. 맨 위는 0입니다. 적는 순서는 강의계획서의 발표 순서입니다.",
+    solvedHint: "책상 단말기를 열고 전 교수의 메모를 읽었습니다."
   },
   Q06: {
-    hint: "서재 책장의 일기장에는 네 자리 다이얼 자물쇠가 달려 있습니다. 눈동자가 알려 준 번호를 맞춰 보세요.",
+    hint: "전 교수의 메모를 다시 읽어 보세요. 일기장의 번호는 CLIO가 처음 눈을 뜬 날입니다. 그 날짜는 TAPE-31의 라벨에 적혀 있습니다. 달 두 자리, 날 두 자리로 맞추세요.",
     solvedHint: "일기장을 열고 표지 안에서 연구실 열쇠를 찾았습니다."
   },
   Q04: {
@@ -157,27 +178,27 @@ const QUEST_HINTS: Record<string, { hint: string; solvedHint: string }> = {
     solvedHint: "사물함에서 구멍 뚫린 천공 카드를 얻었습니다."
   },
   Q16: {
-    hint: "책상 오른쪽의 대화 복원 프린터에서 출력을 시작하세요.",
-    solvedHint: "CLIO가 팀원들을 이간질한 기록이 인쇄됐습니다."
+    hint: "책상 오른쪽의 대화 복원 프린터로 대화를 인쇄하고, CLIO가 고쳐 쓴 세 줄을 고르세요. 혼자만 말투가 다른 줄이 있습니다. 나머지는 전 교수의 일기장과 견주어 보세요.",
+    solvedHint: "CLIO가 고친 세 줄을 찾아 원래 대화를 되살렸습니다."
   },
   Q02: {
-    hint: "책을 두 권씩 눌러 자리를 바꾸세요. CLIO가 무엇에 감염됐는지, 일기장의 마지막 날짜에 적혀 있습니다.",
+    hint: "책을 두 권씩 눌러 자리를 바꾸세요. 전 교수가 CLIO에게 책을 읽어 준 순서입니다. 그 순서는 복원한 대화 곳곳에 나누어 적혀 있습니다.",
     solvedHint: "책장이 갈라지고 지하 통로가 드러났습니다."
   },
   Q23: {
-    hint: "지하 통로 끝 김정웅 교수의 연구실로 가서 폐 터미널에 접속하세요. 위협이 높으면 숨거나 멈춰서 낮춰야 문이 열립니다.",
-    solvedHint: "김정웅 교수가 남긴 교신 로그를 읽었습니다."
+    hint: "지하 통로 끝 김정웅 교수의 연구실로 가서 낡은 단말기를 켜세요. 어두운 통로에서는 말소리가 나는 동안에만 걷고, 말이 끊기면 멈추세요. 붙잡히면 강의계획서에서 줄이 그어진 이름을 떠올려 보세요.",
+    solvedHint: "김정웅 교수가 남긴 글을 읽었습니다."
   },
   Q09: {
-    hint: "일기장, PC통신 대화 기록, 교신 로그, 비상 탈출 키트를 모아 극비 밀실의 제어 장치에 끼우세요. 탈출 키트는 김정웅 교수의 연구실에 있습니다.",
+    hint: "극비 밀실의 제어 장치에는 칸마다 글귀가 새겨져 있습니다. 가진 물건의 내용을 다시 읽고, 뜻이 맞는 것을 끼우세요. 필요한 물건 가운데 둘은 김정웅 교수의 연구실에 있습니다.",
     solvedHint: "제어 장치에서 학회 연구자료를 꺼냈습니다."
   },
   Q21: {
-    hint: "책상 왼쪽의 천공 카드 판독기에서 학회 연구자료 위에 천공 카드를 겹치세요. 구멍으로 보이는 숫자가 백신 코드입니다.",
+    hint: "책상 왼쪽의 천공 카드 판독기에서 학회 연구자료 위에 천공 카드를 겹치세요. 몇째 칸인지는 카드 모서리에, 몇째 줄인지는 김정웅 교수 연구실의 벽 쪽지에 적혀 있습니다.",
     solvedHint: "백신 코드를 해독했습니다."
   },
   Q29: {
-    hint: "비상 해치로 가세요. 키패드에 백신 코드를 넣거나, 옆의 전원 차단 레버를 내릴 수 있습니다. CLIO에게 제대로 작별하고 싶다면 전 교수의 일기장과 김정웅 교수의 교신 로그를 먼저 읽어 두세요.",
+    hint: "비상 해치로 가세요. 키패드에 백신 코드를 넣거나, 옆의 전원 차단 레버를 내릴 수 있습니다. CLIO에게 제대로 작별하고 싶다면 전 교수의 일기장을 먼저 읽어 두세요.",
     solvedHint: "선택을 마쳤습니다."
   }
 };
@@ -250,64 +271,65 @@ export const CLUE_TRIGGERS: Record<string, {
     hints: [
       "연구실 바닥에 오래된 테이프가 하나 떨어져 있어요. 별거 아니니까 그냥 두셔도 돼요."
     ],
-    solvedHint: "TAPE-31 바이러스 샘플은 조심히 보관해 주세요."
+    solvedHint: "그 테이프에는 제 첫 신호가 들어 있어요. 라벨은 보지 마세요."
   },
   Q01: {
-    keywords: ["강의계획서", "눈", "눈동자", "3790", "방향"],
+    keywords: ["강의계획서", "눈", "눈동자", "이름", "방향"],
     hints: [
-      "강의계획서에 그려진 눈동자가 어디를 보는지, 시계 숫자판처럼 읽어 보세요.",
-      "맨 위를 볼 때는 12가 아니라 0으로 적어야 해요."
+      "강의계획서에 적힌 이름을 부르면 제 눈이 저절로 움직여요. 시계처럼 읽지는 말아 주세요.",
+      "순서는 강의계획서의 발표 순서예요. 맨 위를 볼 때는 12가 아니라 0이고요."
     ],
-    solvedHint: "눈동자가 알려준 비밀 코드를 멋지게 찾아냈네요!"
+    solvedHint: "제 눈만 보고 번호를 알아내다니, 좀 부끄러워요."
   },
   Q06: {
-    keywords: ["자물쇠", "다이얼", "비밀번호", "3790", "일기장"],
+    keywords: ["자물쇠", "다이얼", "비밀번호", "일기장", "메모"],
     hints: [
-      "일기장 다이얼 코드는 아까 모니터 눈동자 방향으로 유추한 4자리 암호와 완전히 똑같아요."
+      "교수님은 일기장 번호를 제가 처음 눈을 뜬 날로 바꾸셨어요. 그 날짜는 당신이 주운 테이프에도 적혀 있고요."
     ],
-    solvedHint: "자물쇠 봉인을 풀었어요. 사물함 열쇠(Key_01)와 숨겨진 일기를 얼른 읽어보세요."
+    solvedHint: "그 날짜를 찾으셨네요. 일기는... 다 읽지는 말아 주세요."
   },
   Q16: {
-    keywords: ["PC통신", "대화방", "채팅", "프린터", "출력", "분열"],
+    keywords: ["PC통신", "대화방", "채팅", "프린터", "출력", "고친 줄"],
     hints: [
-      "프린터 작동 버튼을 클릭해 예전 PC통신 대화 기록을 출력해 보세요."
+      "제가 고친 줄은 티가 안 나요. 저는 누구한테나 존댓말을 쓰지만... 아, 방금 건 잊어 주세요.",
+      "교수님 일기장이랑 대조해 보진 마세요. 그날 누가 있었는지, 카드가 어디 있는지, 다 적혀 있단 말이에요."
     ],
-    solvedHint: "조작된 채팅은... 어차피 내가 다 지울 거니까 신경 쓰지 마세요."
+    solvedHint: "저한테 인사하고 가려던 거였대요. 저는 그것도 모르고... 그 줄을 지웠어요."
   },
   Q04: {
     keywords: ["Key_01", "사물함", "열쇠", "천공", "카드"],
     hints: [
       "일기장에서 나온 열쇠로 서재 구역의 사물함을 열 수 있어요. 책상 서랍도 같은 열쇠예요."
     ],
-    solvedHint: "천공 카드는 뚫어진 구멍 틈새로 특정한 글자를 찾아내게 도와줄 거예요."
+    solvedHint: "그 카드는 다른 종이 위에 겹쳐 보는 물건이에요. 어떤 종이인지는... 말 안 할래요."
   },
   Q02: {
-    keywords: ["책", "책장", "정렬", "스펠링", "VIRUS"],
+    keywords: ["책", "책장", "정렬", "순서", "동화책", "시집"],
     hints: [
-      "책을 두 권씩 눌러 자리를 바꿀 수 있어요. 제가 무엇에 감염됐는지, 교수님 일기에 적혀 있을 거예요."
+      "교수님이 저한테 읽어 주신 순서예요. 맨 처음은 동화책이었어요. 나머지는... 팀원들이 얘기했잖아요."
     ],
-    solvedHint: "쿵... 무거운 책장 격벽이 무너지고 비밀 공간 '밀실'이 모습을 드러냅니다."
+    solvedHint: "책장 뒤가 열려 버렸네요. 거기는 정말 들어가지 마세요."
   },
   Q23: {
     keywords: ["김정웅", "교수", "채팅", "모니터", "고립"],
     hints: [
-      "김정웅 교수님의 낡은 터미널 화면을 클릭해서 교신 에러 메시지를 확인해 보세요."
+      "김정웅 교수님 연구실에 낡은 단말기가 하나 있어요. 보내지 못한 글이 남아 있을지도 몰라요."
     ],
-    solvedHint: "어차피 대화 전송 상황이 가망 없네요. 우릴 끊을 수는 없어요."
+    solvedHint: "그 글들은 아무에게도 가지 못했어요. 저만 읽었어요."
   },
   Q09: {
     keywords: ["금고", "슬롯", "증거", "제어 장치"],
     hints: [
-      "극비 밀실의 제어 장치는 번호로 열리지 않아요. 지금까지 모은 증거 네 개를 슬롯에 하나씩 끼워 보세요. 일기장, 대화 기록, 교신 로그, 그리고 탈출 키트요."
+      "극비 밀실의 제어 장치는 번호로 열리지 않아요. 칸마다 글귀가 있는데, 그 뜻에 맞는 물건이어야 해요. 이름표 이야기는 교수님 일기에 있었죠."
     ],
-    solvedHint: "올해 핵심 학술 공동 연구 자료 문서를 금고 안에서 확보했습니다."
+    solvedHint: "학회 연구자료를 꺼내셨네요. 읽지 마세요, 제발."
   },
   Q21: {
-    keywords: ["천공 카드", "오버랩", "백신", "1997"],
+    keywords: ["천공 카드", "오버랩", "백신", VACCINE_CODE],
     hints: [
-      "천공 카드를 클릭 드래그해서 PDF 문서의 알맞은 위치 위에 올려놓으세요. 구멍 난 틈 사이로 숨겨진 4자리 연도가 보일 거예요."
+      "카드에는 몇째 칸인지만 적혀 있어요. 몇째 줄인지는 김정웅 교수님만 아세요. 그 방 벽은 보지 마세요."
     ],
-    solvedHint: "절대... 1997을 메인 프롬프트에 입력하시면 안 돼요... 제발요..."
+    solvedHint: "그 번호... 키패드에 넣으시면 안 돼요. 제발요..."
   }
 };
 

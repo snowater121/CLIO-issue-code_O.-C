@@ -22,7 +22,7 @@ import type { EndingId } from "../constants";
 /** 배경과 결말은 320px 폭의 픽셀 그림이다. 화면에서는 image-rendering: pixelated로 확대한다. */
 export const SCENE_IMAGES = { labOverview, bookshelf, desk, exitHatch, secretRoom, corridor, kimStudy };
 export const CREATURE_IMAGE = creature;
-export const ENDING_IMAGES: Record<EndingId, string> = { A_LIBERATION: liberation, B_ESCAPE: escape, C_RESIDUE: residue };
+export const ENDING_IMAGES: Record<EndingId, string> = { A_LIBERATION: liberation, B_ESCAPE: escape, C_RESIDUE: residue, D_FORGOTTEN: liberation };
 
 /** 인벤토리 id별 그림. 여기 없는 id는 기본 아이콘으로 보여 준다. */
 export const ITEM_IMAGES: Partial<Record<string, string>> = {

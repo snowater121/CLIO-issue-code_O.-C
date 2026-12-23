@@ -6,38 +6,47 @@ import { CLIO_BIRTHDAY, ENDINGS, EndingId, LOOP_GRAFFITI } from "../constants";
 
 const ENDING_ORDER = Object.keys(ENDINGS) as EndingId[];
 
-/** "1103", "11월 3일", "11/3", "1997-11-03", "CLIO1103"을 모두 같은 날짜로 받아들인다. */
-export function isClioBirthday(answer: string): boolean {
+/** "1103", "11월 3일", "11/3", "1997-11-03", "CLIO1103"을 모두 같은 날짜로 읽는다. 날짜로 읽을 수 없으면 null. */
+function parseDate(answer: string): { month: number; day: number } | null {
   const parts = answer.match(/\d+/g) ?? [];
   if (parts.length >= 2) {
     const [month, day] = parts.slice(-2).map(Number);
-    return month === CLIO_BIRTHDAY.month && day === CLIO_BIRTHDAY.day;
+    return { month, day };
   }
-  const mmdd = `${CLIO_BIRTHDAY.month}`.padStart(2, "0") + `${CLIO_BIRTHDAY.day}`.padStart(2, "0");
-  return parts[0] === mmdd || parts[0] === `1997${mmdd}`;
+  const digits = parts[0] ?? "";
+  if (digits.length !== 4 && digits.length !== 8) return null;
+  return { month: Number(digits.slice(-4, -2)), day: Number(digits.slice(-2)) };
 }
 
 const modalBackdrop = "fixed inset-0 bg-void/90 z-[9990] flex items-center justify-center p-4 font-mono backdrop-blur-sm";
 
 interface FarewellPromptProps {
   isProfessorMode: boolean;
+  /** 이미 틀린 횟수. 창을 닫았다 열어도 이어진다. */
+  misses: number;
+  /** 카드로 읽기 전부터 번호를 알고 있었는지 */
+  knewCode: boolean;
   onRemembered: () => void;
+  onMissed: () => void;
   onClose: () => void;
 }
 
-/** 백신 코드가 받아들여진 직후 CLIO가 던지는 마지막 질문. 맞히면 해방 결말로 간다. */
-export function FarewellPrompt({ isProfessorMode, onRemembered, onClose }: FarewellPromptProps) {
+/** 백신 코드가 받아들여진 직후 CLIO가 던지는 마지막 질문. 맞히면 해방, 거듭 틀리면 망각 결말로 간다. */
+export function FarewellPrompt({ isProfessorMode, misses, knewCode, onRemembered, onMissed, onClose }: FarewellPromptProps) {
   const [answer, setAnswer] = useState("");
-  const [missed, setMissed] = useState(false);
+  const [unreadable, setUnreadable] = useState(false);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!answer.trim()) return;
-    if (isClioBirthday(answer)) {
+    const date = parseDate(answer);
+    setUnreadable(!date);
+    if (!date) return; // 날짜가 아닌 답은 틀린 횟수로 세지 않는다
+    if (date.month === CLIO_BIRTHDAY.month && date.day === CLIO_BIRTHDAY.day) {
       onRemembered();
     } else {
-      setMissed(true);
       setAnswer("");
+      onMissed();
     }
   };
 
@@ -56,9 +65,11 @@ export function FarewellPrompt({ isProfessorMode, onRemembered, onClose }: Farew
           </button>
         </div>
         <p className="text-sm leading-relaxed text-zinc-200 whitespace-pre-line" aria-live="polite">
-          {missed
-            ? "“...아니에요. 그날이 아니에요.\n일기장에 적혀 있을 텐데. 한 번만 더 생각해 줄래요?”"
-            : `“${isProfessorMode ? "교수님, " : ""}정말 넣었네요.\n지워지기 전에 하나만 물어볼게요.\n제가 태어난 날, 기억해요?”`}
+          {unreadable
+            ? "“몇 월 며칠인지 숫자로 말해 줄래요?”"
+            : misses > 0
+            ? "“...아니에요. 그날이 아니에요. 당신도 거기 있었잖아요.\n마지막으로 한 번만 더 물어볼게요. 제가 태어난 날, 기억해요?”"
+            : `“${isProfessorMode ? "교수님, " : ""}${knewCode ? "역시 넣네요. 처음부터 알고 있었으니까." : "정말 넣었네요."}\n지워지기 전에 하나만 물어볼게요.\n제가 태어난 날, 기억해요?”`}
         </p>
         <div className="flex gap-2">
           <input
@@ -109,11 +120,13 @@ interface EndingScreenProps {
   playerName: string;
   isProfessorMode: boolean;
   seenEndings: EndingId[];
+  /** 통로에서 김정웅의 이름을 불러 주었는지 */
+  kimFreed: boolean;
   onRestart: () => void;
   onContinueLoop: () => void;
 }
 
-export function EndingScreen({ ending, playerName, isProfessorMode, seenEndings, onRestart, onContinueLoop }: EndingScreenProps) {
+export function EndingScreen({ ending, playerName, isProfessorMode, seenEndings, kimFreed, onRestart, onContinueLoop }: EndingScreenProps) {
   const { title, clioLine } = ENDINGS[ending];
   const caller = isProfessorMode ? "교수님" : `${playerName}님`;
 
@@ -124,22 +137,30 @@ export function EndingScreen({ ending, playerName, isProfessorMode, seenEndings,
       isProfessorMode
         ? "“방송을 계속 켜 두겠다고 했는데, 약속을 못 지키겠어요. 이제 혼자 계시지 마세요, 교수님.”"
         : `“${caller}, 과제 마감은 제가 미뤄 둘게요. 이제 나가도 돼요.”`,
+      `책상 위 강의계획서에서 ${isProfessorMode ? "교수님" : "당신"}의 이름에 그어지던 빨간 줄이 거꾸로 걷힙니다.${kimFreed ? " 그 위의 ‘김정웅’에서도." : ""}`,
       "브라운관의 빛이 작은 점으로 모였다가 사라집니다. 해치가 열리고, 새벽 공기가 들어옵니다.",
     ],
     B_ESCAPE: [
       "레버가 내려가는 순간 연구실의 모든 소리가 멎습니다. 해치의 잠금이 풀리고 문틈으로 새벽빛이 들어옵니다.",
       "화면이 꺼지기 직전, CLIO가 웃는 것도 우는 것도 아닌 얼굴로 당신을 봅니다.",
+      "강의계획서의 당신 이름에는 반쯤 그어진 줄이 그대로 남아 있습니다.",
       "당신은 뒤돌아보지 않고 밖으로 나옵니다. 문이 닫힌 뒤, 전기가 끊긴 연구실 안에서 브라운관 하나가 희미하게 다시 켜집니다.",
     ],
     C_RESIDUE: [
       "3분이 지났습니다. 해치의 숫자판이 꺼지고, 벽시계의 바늘이 거꾸로 돌기 시작합니다.",
       `“고르지 않았네요. 그럼 남는 거죠, ${caller}?”`,
-      "눈을 뜨자 다시 연구실입니다. 책상도, 모니터도, 잠긴 일기장도 그대로입니다. 달라진 것은 벽에 새로 생긴 글씨뿐입니다.",
+      "눈을 뜨자 다시 연구실입니다. 책상도, 모니터도, 잠긴 일기장도 그대로입니다. 달라진 것은 당신의 이름 위로 조금 더 길어진 빨간 줄과, 벽에 새로 생긴 글씨뿐입니다.",
       `『${LOOP_GRAFFITI}』`,
+    ],
+    D_FORGOTTEN: [
+      "대답을 들은 CLIO가 잠시 기다립니다. 혹시 당신이 고쳐 말할까 봐.",
+      isProfessorMode ? "“이름은 교수님이 지어 주셨는데요. 그날을 따서요.”" : `“${caller}도 그날 거기 있었는데요.”`,
+      "화면의 얼굴이 한 줄씩 지워집니다. CLIO는 이번에는 붙잡지 않습니다. 강의계획서에서 당신의 이름에 그어지던 줄이 멎고, 해치가 열립니다.",
+      "밖으로 나온 당신은 방금까지 듣던 목소리를 떠올려 보려 합니다. 어떤 목소리였는지 기억나지 않습니다.",
     ],
   };
 
-  const tone = ending === "A_LIBERATION" ? "text-[#E2F493]" : ending === "B_ESCAPE" ? "text-zinc-300" : "text-[#F4A570]";
+  const tone = ending === "A_LIBERATION" ? "text-[#E2F493]" : ending === "B_ESCAPE" ? "text-zinc-300" : ending === "C_RESIDUE" ? "text-[#F4A570]" : "text-zinc-400";
 
   return (
     <motion.main
@@ -149,7 +170,7 @@ export function EndingScreen({ ending, playerName, isProfessorMode, seenEndings,
       className="crt-screen min-h-screen w-full bg-black flex flex-col items-center font-mono select-text"
     >
       <div className="relative w-full h-[38vh] md:h-[52vh] shrink-0">
-        <img src={ENDING_IMAGES[ending]} alt="" className="w-full h-full object-cover [image-rendering:pixelated]" />
+        <img src={ENDING_IMAGES[ending]} alt="" className={`w-full h-full object-cover [image-rendering:pixelated] ${ending === "D_FORGOTTEN" ? "grayscale brightness-75" : ""}`} />
         <div className="absolute inset-0 bg-linear-to-t from-(--bg-void) via-transparent to-transparent" />
       </div>
       <div className="max-w-lg w-full space-y-8 z-10 px-6 pb-12 -mt-10">

@@ -1,6 +1,13 @@
 // Native Web Audio API Synthesizer for retro sci-fi sound effects
 // Does not require any external audio files.
 
+/** 지하 통로에 흐르는 끊긴 방송 소리 */
+export interface Broadcast {
+  /** talking이 false면 뚝 끊긴다. near는 0(멀다)~5(붙잡혔다). */
+  set: (talking: boolean, near: number, fading?: boolean) => void;
+  stop: () => void;
+}
+
 class AudioService {
   private ctx: AudioContext | null = null;
   private isMuted: boolean = false;
@@ -253,6 +260,106 @@ class AudioService {
 
     osc.start();
     osc.stop(ctx.currentTime + 0.36);
+  }
+
+  /** 알아들을 수 없는 말소리. 톱니파와 잡음을 입 모양처럼 움직이는 필터에 통과시킨다. */
+  public startBroadcast(): Broadcast {
+    const ctx = this.isMuted ? null : this.initContext();
+    if (!ctx) return { set: () => {}, stop: () => {} };
+
+    const master = ctx.createGain();
+    master.gain.value = 0;
+    master.connect(ctx.destination);
+    const syllable = ctx.createGain();
+    syllable.gain.value = 0;
+    syllable.connect(master);
+
+    const noise = ctx.createBufferSource();
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.35;
+    noise.buffer = buffer;
+    noise.loop = true;
+
+    // 같은 목소리가 조금씩 어긋나 겹친다
+    const voices = [92, 94.5, 138].map(frequency => {
+      const osc = ctx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.value = frequency;
+      return osc;
+    });
+    const mouths = [520, 1500].map(frequency => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = frequency;
+      filter.Q.value = 6;
+      filter.connect(syllable);
+      return filter;
+    });
+    for (const source of [noise, ...voices]) {
+      for (const mouth of mouths) source.connect(mouth);
+      source.start();
+    }
+
+    let fading = false;
+    const interval = setInterval(() => {
+      const now = ctx.currentTime;
+      const open = Math.random() > (fading ? 0.6 : 0.22);
+      syllable.gain.setTargetAtTime(open ? 0.5 + Math.random() * 0.5 : 0.04, now, 0.025);
+      mouths[0].frequency.setTargetAtTime(320 + Math.random() * 480, now, 0.04);
+      mouths[1].frequency.setTargetAtTime(1000 + Math.random() * 1300, now, 0.04);
+    }, 130);
+
+    let stopped = false;
+    return {
+      set: (talking, near, isFading = false) => {
+        if (stopped) return;
+        fading = isFading;
+        master.gain.setTargetAtTime(talking ? 0.05 + near * 0.07 : 0, ctx.currentTime, talking ? 0.12 : 0.012);
+      },
+      stop: () => {
+        if (stopped) return;
+        stopped = true;
+        clearInterval(interval);
+        master.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+        for (const source of [noise, ...voices]) source.stop(ctx.currentTime + 0.25);
+        setTimeout(() => master.disconnect(), 400);
+      },
+    };
+  }
+
+  private tone(type: OscillatorType, from: number, to: number, volume: number, length: number, delay = 0) {
+    const ctx = this.isMuted ? null : this.initContext();
+    if (!ctx) return;
+    const time = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, time);
+    osc.frequency.exponentialRampToValueAtTime(to, time + length);
+    gain.gain.setValueAtTime(volume, time);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + length);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(time);
+    osc.stop(time + length);
+  }
+
+  /** 두근. 가까울수록 크게 뛴다. */
+  public playHeartbeat(near: number) {
+    this.tone("sine", 62, 38, 0.18 + near * 0.12, 0.16);
+    this.tone("sine", 52, 34, 0.12 + near * 0.09, 0.2, 0.19);
+  }
+
+  /** 무거운 것이 떨어지는 소리 */
+  public playThud() {
+    this.tone("sine", 72, 14, 1.1, 0.9);
+    this.tone("triangle", 36, 10, 0.6, 0.55);
+  }
+
+  /** 접촉이 나쁜 전원이 붙는 소리 */
+  public playPowerFlicker() {
+    for (const delay of [0, 0.12, 0.2, 0.42]) this.tone("sawtooth", 60, 58, 0.09, delay === 0.42 ? 0.7 : 0.06, delay);
   }
 
   // Low mechanical boom + metal sliding scrape for unlocks
