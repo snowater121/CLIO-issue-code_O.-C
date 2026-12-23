@@ -13,17 +13,17 @@ interface QuestPanelProps {
 // Custom tactical objectives that guide the user on *what* to do conceptually
 // without giving away the exact solution strings directly.
 const TACTICAL_OBJECTIVES: Record<string, string> = {
-  Q00: "정전 복구: 어둠 속에 숨겨진 비상 퓨즈 레버를 마우스 배정 필드로 밝혀 클릭하세요.",
-  Q11: "테이프 수집: 연구실 바닥에 놓여 있는 백업용 VHS 비디오 테이프를 획득하세요.",
-  Q01: "분석 목표: 모니터 속 눈동자가 가리키는 시계 방향 힌트를 통해 4자리 암호를 찾아내십시오.",
-  Q06: "일기장 열기: 4자리 비밀번호 '3790'을 다이어리 다이얼에 입력해 교수님의 마지막 일기를 확인해 보세요.",
-  Q16: "프린터 복구: 복구 프린터 기기를 가동하여 과거 팀원들의 PC통신 대화 기록을 인쇄하세요.",
-  Q04: "보관함 해제: Key_01 캐비닛 열쇠를 얻은 뒤 잠긴 사물함을 클릭해 천공 카드를 발견하세요.",
-  Q02: "책장 정렬: 책들에 적힌 알파벳을 하나씩 정렬해서 'V-I-R-U-S' 단어를 완성해 밀실 격벽을 여세요.",
-  Q23: "단말기 점검: 김정웅 교수의 연구실 신호 교신 장비 화면을 마우스로 클릭해 에러 데이터를 검토하세요.",
-  Q09: "금고 개방: 지금까지 모은 증거 4개를 금고 제어 장치의 슬롯에 끼워 학회 자료를 꺼내세요.",
-  Q21: "천공 대조: 천공 카드를 마스터 기밀 문서 위로 겹쳐 구멍 틈새로 보이는 백신 암호 연도를 찾아 일치시키십시오.",
-  Q29: "마지막 선택: 3분 안에 비상 해치에서 CLIO를 어떻게 할지 결정하세요."
+  Q11: "연구실 바닥에 떨어진 테이프를 챙긴다.",
+  Q00: "정전된 연구실에서 비상 배터리 레버를 찾는다.",
+  Q01: "강의계획서의 눈동자가 가리키는 네 자리 번호를 읽어 낸다.",
+  Q06: "서재에서 자물쇠가 달린 일기장을 찾아 연다.",
+  Q04: "일기장에서 나온 열쇠가 맞는 곳을 찾는다.",
+  Q16: "팀원들이 나눈 대화 기록을 인쇄한다.",
+  Q02: "뒤섞인 책을 바로잡아 책장 뒤를 연다.",
+  Q23: "지하 통로를 지나 김정웅 교수의 연구실을 조사한다.",
+  Q09: "증거 네 개를 모아 극비 밀실의 제어 장치를 푼다.",
+  Q21: "학회 연구자료와 천공 카드를 겹쳐 숨은 번호를 읽는다.",
+  Q29: "3분 안에 비상 해치에서 CLIO를 어떻게 할지 정한다."
 };
 
 export default function QuestPanel({ state, currentRoomId, blackoutTriggered }: QuestPanelProps) {
@@ -98,7 +98,7 @@ export default function QuestPanel({ state, currentRoomId, blackoutTriggered }: 
             dotColorClass = "text-bright"; // green/bright dot
             dotAnimClass = "animate-pulse-dot inline-block";
             itemStyle = { opacity: 1 };
-            stateText = isCurrentRoom ? "← HERE" : "";
+            stateText = isCurrentRoom ? "여기" : "";
           } else if (status === 'solved') {
             dotColorClass = "text-dim"; // dark dot
             itemStyle = { opacity: 0.60 };

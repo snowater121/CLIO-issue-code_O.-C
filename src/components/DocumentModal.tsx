@@ -31,86 +31,6 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
   // Define rich, immersive documents related to the CLIO deep lore
   const getDocContent = () => {
     switch (docId) {
-      case "VHS":
-        return {
-          title: "VHS 비디오 테이프",
-          meta: {
-            code: "VOL-1997-1103",
-            instructor: "기록 부서: LAB-317 전경 바닥",
-            semester: "수집 완료 // 분석 가능",
-          },
-          body: (
-            <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed">
-              <div className="border border-dim/30 bg-void/50 p-3.5 rounded font-mono">
-                <p className="text-[#A6C43A] font-bold mb-1.5">[ 외관 정합 데이터 / PHYSICAL SPECS ]</p>
-                <p className="leading-relaxed text-mid">
-                  자성 편조가 일부 노후화되어 노이즈가 흐르는 표준 VHS 카트리지 비디오 테이프입니다. 노랗게 변색된 전면 전원 공급 스티커 위에 수필 형태의 잔존 볼펜 펜선 기록이 보입니다.
-                </p>
-              </div>
-              <div className="space-y-2 text-mid select-text">
-                <p className="font-extrabold text-bright border-b border-dim/20 pb-1 uppercase">
-                  ★ 라벨 필기 기록 (LABEL DATA)
-                </p>
-                <div className="bg-bright/5 border border-bright/20 p-3 rounded font-mono text-xs md:text-sm leading-relaxed text-[#A6C43A]">
-                  <strong>1997-11-03 / CLIO BOOT LOG v0.1 / DO NOT ERASE</strong>
-                </div>
-                <p className="text-xs text-dim leading-relaxed">
-                  * 이 비디오는 CLIO 보조 자성이 주파수로 브라운관에 처음으로 인양 주입된 성공 개업 기념 시점을 가리킵니다.
-                </p>
-              </div>
-            </div>
-          )
-        };
-
-      case "JRNL":
-        return {
-          title: "전준현 교수의 연구 일기",
-          meta: {
-            code: "VOL-1997-11",
-            instructor: "저자: 전준현",
-            semester: "서재 고서칸에서 회수됨",
-          },
-          body: (
-            <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed">
-              <div className="border border-dim/30 bg-void/50 p-3.5 rounded font-mono">
-                <p className="text-[#A6C43A] font-bold mb-1.5">[ 연구 수첩 메모 / FOUND MEMO ]</p>
-                <p className="leading-relaxed text-mid">
-                  검은 가죽 커버가 많이 손상된 교수님의 자필 수첩입니다. 마지막 장 인근의 연구 요약 단락에 빨간 색연필로 별표가 새겨져 있습니다.
-                </p>
-              </div>
-              <div className="space-y-2 select-text text-mid">
-                <p className="font-extrabold text-bright border-b border-dim/20 pb-1 uppercase">
-                  ★ 일기 요약 본문 (DIARY EXTRACTS)
-                </p>
-                <div className="bg-bright/5 border border-bright/20 p-3 rounded text-xs md:text-sm leading-relaxed">
-                  &ldquo;CLIO 탄생: <span className="text-[#A6C43A] font-bold">11월 03일</span>. 그날 온 방 안을 메우던 무선 주파수의 소름 끼치는 울림을 아직도 잊지 못한다. 신호 연결은 성공했으나, 나의 지독한 외로움은 극복되지 않았다...&rdquo; — J.H.C
-                </div>
-                <p className="text-xs md:text-sm text-mid italic border-l-2 border-bright/35 pl-2 mt-1">
-                  * 힌트: '연구 일지 뒷커버 안감 내지가 조금 떠 있는 것처럼 보입니다.'
-                </p>
-              </div>
-            </div>
-          )
-        };
-
-      case "KEY":
-        return {
-          title: "마모된 서랍 열쇠",
-          meta: {
-            code: "KEY-DESK-317",
-            instructor: "소유자: 전준현",
-            semester: "일기장 합판 표지 내피 속 공간",
-          },
-          body: (
-            <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed">
-              <div className="border border-dim/20 bg-void/40 p-3.5 rounded leading-relaxed text-mid font-mono">
-                강철 동축 가공으로 프레스 생산된 소형 일상 열쇠입니다. 일기장 뒷커버 안쪽을 찢어내어 간신히 발굴해 냈습니다.
-                기어 몸통에 <strong>STUDY_DESK_LOCK_317</strong> 코드가 흐릿하게 음각 각인되어 있습니다. 책상 오른쪽 구퉁이의 잠긴 이중 서랍을 개방할 수 있을 것으로 보입니다.
-              </div>
-            </div>
-          )
-        };
-
       case "NOTE":
         return {
           title: "비밀 보관함 메모",
@@ -171,10 +91,10 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
                   <div className="text-mid">
                     <span className="font-bold text-bright block">★ 국지적 신호 동축 접지 튜닝 실습 및 백업 세션</span>
                     <span className="bg-bright/10 text-[#A6C43A] border border-bright/20 px-1.5 py-0.5 rounded inline-block mt-1 font-bold">
-                       연구실 동기화 눈동자 위상 코드: 3시, 7시, 9시, 12시(0시)의 주파수 궤적 (3790 필수 입력)
+                       연구실 공용 번호: 귀퉁이 눈동자의 시선을 시계 숫자로 읽을 것 (맨 위는 0)
                     </span>
                     <p className="text-dim text-xs mt-1.5 italic leading-relaxed">
-                      * 메인 연구실 책상 위 인양 제어반 로그인 락은 이 눈동자 시계 눈금 위상 주파수 부합 합 '3790'을 타겟합니다. 지각 및 불참 시 보안 접근이 제한됩니다.
+                      * 메인 연구실 책상 위 인양 제어반 로그인 락은 이 눈동자가 가리키는 네 자리 번호로 열립니다. 지각 및 불참 시 보안 접근이 제한됩니다.
                     </p>
                   </div>
 
@@ -205,7 +125,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
           meta: {
             code: "VOL-1997-37",
             instructor: "저자: 전준현",
-            semester: "LAB-317 기밀 서랍에서 비밀 회수됨",
+            semester: "서재 책장에서 회수됨",
           },
           body: (
             <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed">
@@ -240,7 +160,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
           title: "VHS 비디오 테이프 (TAPE-31)",
           meta: {
             code: "VOL-1997-T31",
-            instructor: "발견처: 암전 속 하단 전선 락",
+            instructor: "발견처: 연구실 바닥",
             semester: "수집 완료 // 정밀 재생 가능",
           },
           body: (
@@ -304,7 +224,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
 
       case "Key_01":
         return {
-          title: "연구실 사물함 열쇠 (Key_01)",
+          title: "연구실 열쇠",
           meta: {
             code: "KEY-CABINET-01",
             instructor: "획득처: 일기장 표지 안감",
@@ -313,7 +233,7 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
           body: (
             <div className="space-y-4 text-sm md:text-base tracking-wide leading-relaxed">
               <div className="border border-dim/20 bg-void/40 p-3.5 rounded leading-relaxed text-mid font-mono">
-                강철 동축 가공으로 제작된 구형 사물함 열쇠입니다. 본 연구실 안쪽 장의 사물함 락 장치를 물리적으로 열 수 있습니다. 사물함 내부에는 주요 비밀 기물을 보관하고 있을 가능성이 높습니다.
+                일기장 표지 안감에 숨겨져 있던 작은 열쇠입니다. 꼬리표에 전 교수의 글씨로 '사물함·서랍 공용'이라고 적혀 있습니다.
               </div>
             </div>
           )

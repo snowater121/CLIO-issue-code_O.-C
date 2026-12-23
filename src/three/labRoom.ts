@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { grime, pixelTexture, retroMaterial, Rng, seededRandom } from "./retro";
 
-export type LabHotspotId = "shelf" | "door" | "desk" | "vhs" | "tape31" | "lever";
+export type LabHotspotId = "shelf" | "door" | "desk" | "tape" | "lever";
 
 export interface LabRoom {
   scene: THREE.Scene;
@@ -20,6 +20,8 @@ export interface LabRoom {
   passageLight: THREE.PointLight;
   ambient: THREE.HemisphereLight;
   flashlight: THREE.SpotLight;
+  /** 다음에 갈 곳으로 옮겨 다니는 빛 */
+  cueLight: THREE.PointLight;
 }
 
 // 방 크기 (x: 좌우, y: 높이, z: 앞뒤. 카메라는 +z 쪽에 있다)
@@ -275,12 +277,9 @@ export function buildLabRoom(graffitiText: string): LabRoom {
   chair.rotation.set(Math.PI / 2, 0, 0.9); // 넘어진 의자
   scene.add(chair);
 
-  const vhs = buildTape("#b0a878");
-  vhs.position.set(-1.05, 0.06, -0.75);
-  vhs.rotation.y = 0.35;
-  const tape31 = buildTape("#5f8fa8");
-  tape31.position.set(-2.1, 0.06, -0.15);
-  tape31.rotation.y = -0.5;
+  const tape = buildTape("#5f8fa8");
+  tape.position.set(-1.05, 0.06, -0.75);
+  tape.rotation.y = 0.35;
   const lever = buildLever();
   lever.position.set(0.15, 0, -0.35);
   const leverLight = new THREE.PointLight("#ff2818", 3, 4, 1.6);
@@ -338,23 +337,23 @@ export function buildLabRoom(graffitiText: string): LabRoom {
   doorLight.position.set(1.6, 1.8, BACK + 0.7);
   const ambient = new THREE.HemisphereLight("#7f8b5a", "#1a1a10", 0.5);
   const flashlight = new THREE.SpotLight("#efe6b0", 60, 15, 0.3, 0.55, 1.3);
-  scene.add(tubeLight, crtLight, doorLight, ambient, flashlight, flashlight.target);
+  const cueLight = new THREE.PointLight("#e2f0a0", 0, 4, 1.6);
+  scene.add(tubeLight, crtLight, doorLight, ambient, flashlight, flashlight.target, cueLight);
 
-  const hotspots = { shelf, door, desk, vhs, tape31, lever };
+  const hotspots = { shelf, door, desk, tape, lever };
   for (const [id, group] of Object.entries(hotspots)) {
     group.userData.hotspot = id;
     scene.add(group);
   }
 
   return {
-    scene, hotspots, passage, graffiti, faceTexture, crtLight, tubeLight, tube, doorLight, leverLight, passageLight, ambient, flashlight,
+    scene, hotspots, passage, graffiti, faceTexture, crtLight, tubeLight, tube, doorLight, leverLight, passageLight, ambient, flashlight, cueLight,
     shelfHalves: halves,
     anchors: {
       shelf: new THREE.Vector3(-3.3, 1.75, -1.2),
       door: new THREE.Vector3(0, 2.55, BACK + 0.3),
       desk: new THREE.Vector3(2.95, 0.78, -1.0),
-      vhs: new THREE.Vector3(-1.05, 0.42, -0.75),
-      tape31: new THREE.Vector3(-2.1, 0.42, -0.15),
+      tape: new THREE.Vector3(-1.05, 0.42, -0.75),
       lever: new THREE.Vector3(0.15, 1.15, -0.35),
     },
   };

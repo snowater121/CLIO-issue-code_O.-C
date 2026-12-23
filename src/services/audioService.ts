@@ -199,6 +199,31 @@ class AudioService {
     });
   }
 
+  // 다음 물건에 전기가 들어오는 소리: 스위치가 붙는 '딱'과 낮게 깔리는 웅 소리
+  public playCue() {
+    if (this.isMuted) return;
+    const ctx = this.initContext();
+    if (!ctx) return;
+    const time = ctx.currentTime;
+    for (const [type, from, to, volume, length] of [
+      ["square", 1400, 300, 0.05, 0.04],
+      ["triangle", 118, 122, 0.12, 1.1],
+      ["sine", 236, 240, 0.05, 0.9],
+    ] as [OscillatorType, number, number, number, number][]) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(from, time);
+      osc.frequency.linearRampToValueAtTime(to, time + length);
+      gain.gain.setValueAtTime(volume, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + length);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(time);
+      osc.stop(time + length);
+    }
+  }
+
   // High pitch signal frequency glitch sound
   public playGlitch() {
     if (this.isMuted) return;

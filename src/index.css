@@ -312,3 +312,30 @@ button:hover, .clickable-element:hover, [role="button"]:hover {
 @media (prefers-reduced-motion: reduce) {
   .creature-sway { animation: none; }
 }
+
+/* 다음에 갈 곳을 알리는 빛. 접촉이 나쁜 전구처럼 3초에 두 번 켜진다. */
+@keyframes scene-cue {
+  0%, 16% { opacity: 1; }
+  18%, 22% { opacity: 0.2; }
+  24%, 46% { opacity: 0.85; }
+  72%, 100% { opacity: 0; }
+}
+.scene-cue::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 4px;
+  pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ph-bright) 55%, transparent), color-mix(in srgb, var(--ph-bright) 14%, transparent) 75%, transparent);
+  box-shadow: 0 0 16px 2px color-mix(in srgb, var(--ph-bright) 45%, transparent);
+  mix-blend-mode: screen;
+  animation: scene-cue 3.2s linear infinite;
+}
+@keyframes guide-line {
+  from { opacity: 0; }
+}
+.guide-line { animation: guide-line 0.6s steps(4); }
+@media (prefers-reduced-motion: reduce) {
+  .scene-cue::after { animation: none; opacity: 0.5; }
+  .guide-line { animation: none; }
+}

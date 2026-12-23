@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { buildLabRoom, drawClioFace, LabHotspotId } from "../three/labRoom";
+import { CueId } from "../guide";
 import { disposeScene, RETRO_HEIGHT, RETRO_WIDTH, RetroPass } from "../three/retro";
 
 export interface LabScene3DProps {
@@ -10,19 +11,21 @@ export interface LabScene3DProps {
   /** 잔류 결말 뒤 벽에 남는 글씨. 없으면 null */
   graffiti: string | null;
   phase: number;
+  /** 다음에 갈 곳. 그 자리의 빛이 이따금 살아났다 꺼진다 */
+  cue: CueId;
   onSelect: (id: LabHotspotId) => void;
   /** WebGL을 쓸 수 없을 때 호출한다. 부모가 기존 2D 화면으로 바꾼다. */
   onUnavailable: () => void;
 }
 
 const CENTER = new THREE.Vector2(0, 0);
-const HOTSPOT_IDS: LabHotspotId[] = ["shelf", "door", "desk", "vhs", "tape31", "lever"];
+const HOTSPOT_IDS: LabHotspotId[] = ["shelf", "door", "desk", "tape", "lever"];
 // 단계가 오를수록 CLIO의 빛이 초록 → 호박색 → 붉은색으로 변한다
 const PHASE_COLORS = ["", "#b8d44a", "#e8b84a", "#e0562c"];
 const FRAME_MS = 1000 / 30;
 
 const labelFor = (id: LabHotspotId, shelfOpen: boolean) =>
-  ({ shelf: shelfOpen ? "비밀 통로" : "서재 책장", door: "비상 해치", desk: "연구실 책상", vhs: "VHS 테이프", tape31: "TAPE-31", lever: "비상 배터리 레버" })[id];
+  ({ shelf: shelfOpen ? "비밀 통로" : "서재 책장", door: "비상 해치", desk: "연구실 책상", tape: "TAPE-31", lever: "비상 배터리 레버" })[id];
 
 export default function LabScene3D(props: LabScene3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -115,7 +118,7 @@ export default function LabScene3D(props: LabScene3DProps) {
       if (now - last < FRAME_MS - 2) return;
       last = now;
       const t = now / 1000;
-      const { visible, shelfOpen, blackout, graffiti, phase } = latest.current;
+      const { visible, shelfOpen, blackout, graffiti, phase, cue } = latest.current;
       const color = PHASE_COLORS[Math.min(Math.max(phase, 1), 3)];
 
       // 감시 카메라처럼 아주 조금만 따라 움직인다
@@ -142,6 +145,15 @@ export default function LabScene3D(props: LabScene3DProps) {
       room.ambient.intensity = blackout ? 0.05 : 0.5;
       room.doorLight.intensity = blackout ? 0.4 : 2.2;
       room.leverLight.intensity = 2 + Math.sin(t * 5) * 1.2;
+      const cueAnchor = !blackout && visible[cue as LabHotspotId] ? room.anchors[cue as LabHotspotId] : null;
+      // 3초에 두 번, 접촉이 나쁜 전구처럼 켜졌다 꺼진다
+      const beat = t % 3.2;
+      const cueGlow = calm.matches ? 0.5 : beat < 0.5 ? 1 : beat < 0.7 ? 0.2 : beat < 1.5 ? 0.8 : Math.max(0, 0.8 - (beat - 1.5));
+      room.cueLight.intensity = cueAnchor ? 9 * cueGlow : 0;
+      if (cueAnchor) {
+        room.cueLight.position.set(cueAnchor.x * 0.8, cueAnchor.y + 0.35, cueAnchor.z + 0.7);
+        if (cue === "desk") room.crtLight.intensity += 12 * cueGlow; // 책상은 모니터가 직접 깜빡인다
+      }
       room.flashlight.visible = blackout;
       if (blackout) {
         raycaster.setFromCamera(pointer, camera);
@@ -194,7 +206,7 @@ export default function LabScene3D(props: LabScene3DProps) {
           onClick={() => props.onSelect(id)}
           onFocus={() => { focusRef.current = id; }}
           onBlur={() => { focusRef.current = null; }}
-          className="absolute -translate-x-1/2 -translate-y-1/2 px-2 py-1 text-[11px] font-bold whitespace-nowrap bg-black/75 text-mid cursor-pointer outline-none data-[active=true]:text-(--ph-bright)! data-[active=true]:border-(--ph-bright)!"
+          className={`${!props.blackout && props.cue === id ? "scene-cue " : ""}absolute -translate-x-1/2 -translate-y-1/2 px-2 py-1 text-[11px] font-bold whitespace-nowrap bg-black/75 text-mid cursor-pointer outline-none data-[active=true]:text-(--ph-bright)! data-[active=true]:border-(--ph-bright)!`}
         >
           {labelFor(id, props.shelfOpen)}
         </button>

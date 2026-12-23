@@ -26,11 +26,8 @@ export const ENDING_IMAGES: Record<EndingId, string> = { A_LIBERATION: liberatio
 
 /** 인벤토리 id별 그림. 여기 없는 id는 기본 아이콘으로 보여 준다. */
 export const ITEM_IMAGES: Partial<Record<string, string>> = {
-  VHS: vhs,
   "TAPE-31": vhs,
-  JRNL: diary,
   diary_37: diary,
-  KEY: lockerKey,
   Key_01: lockerKey,
   NOTE: printerPaper,
   kakao_log: printerPaper,

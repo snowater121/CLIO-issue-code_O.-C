@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, FormEvent, MouseEvent } from "react";
+import React, { useState, useEffect, useRef, FormEvent } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Lock, Unlock, HelpCircle, ArrowLeftRight, Check, Printer, Key, ShieldAlert, Award, FileText, CheckCircle } from "lucide-react";
 import { audioSynth } from "../services/audioService";
@@ -23,8 +23,6 @@ interface PuzzleModalProps {
 export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inventory = [], userName = null }: PuzzleModalProps) {
   const [solved, setSolved] = useState(false);
   
-  // Custom eye-tracking mouse coordinates for Q01 (Syllabus)
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Q01 State: slots and pool for syllabus puzzle (3790)
@@ -71,44 +69,10 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
   const Q21_DOC_CHARS = ["X", "1", "X", "9", "X", "9", "X", "7"];
   const Q21_HOLE_INDEXES = [1, 3, 5, 7];
 
-  const handleMouseMove = (e: MouseEvent) => {
-    if (!containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    setMousePos({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
-    });
-  };
-
-  // Eyes vector geometry
-  const calculateEyeOffset = (centerX: number, centerY: number) => {
-    if (puzzle.id === "Q01") {
-      const limit = 8;
-      switch (activeStep) {
-        case 0: // 3 o'clock (East)
-          return { x: limit, y: 0 };
-        case 1: // 7 o'clock (South-Southwest)
-          return { x: -limit * 0.866, y: limit * 0.5 };
-        case 2: // 9 o'clock (West)
-          return { x: -limit, y: 0 };
-        case 3: // 12 o'clock (North)
-          return { x: 0, y: -limit };
-        default:
-          return { x: 0, y: 0 };
-      }
-    }
-    const dx = mousePos.x - centerX;
-    const dy = mousePos.y - centerY;
-    const angle = Math.atan2(dy, dx);
-    const limit = 5;
-    return {
-      x: Math.cos(angle) * limit,
-      y: Math.sin(angle) * limit,
-    };
-  };
-
-  const leftEyeOffset = calculateEyeOffset(160, 35);
-  const rightEyeOffset = calculateEyeOffset(240, 35);
+  // 시계 숫자판의 3시, 7시, 9시, 12시를 차례로 바라본다
+  const GAZE_ANGLES = [90, 210, 270, 0];
+  const gaze = (GAZE_ANGLES[activeStep] * Math.PI) / 180;
+  const pupil = { x: Math.sin(gaze) * 22, y: -Math.cos(gaze) * 22 };
 
   // 1. Q01 Syllabus slots-and-pool placing logic
   const handleQ01Place = (frag: string) => {
@@ -321,7 +285,6 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
         WebkitBackdropFilter: "blur(4px)"
       }}
       className="fixed inset-0 z-[9995] flex items-center justify-center p-4 font-mono select-none"
-      onMouseMove={handleMouseMove}
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 15 }}
@@ -360,18 +323,16 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
           <div className="space-y-5 flex flex-col items-center">
             {/* Spy Eyes Header */}
             <div className="bg-void/40 border border-dim/30 rounded p-3.5 w-full flex flex-col items-center gap-3">
-              <span className="text-[10px] text-dim font-bold uppercase tracking-[0.2em] animate-pulse">
-                [CLIO_MONITOR_EYE: GAZE_CORRELATION_MODE]
-              </span>
-              <svg width="400" height="70" className="w-full max-w-xs">
-                {/* Spy Monitor chassis */}
-                <rect x="100" y="5" width="200" height="60" rx="6" fill="#040901" stroke="var(--ph-dark)" strokeWidth="2" />
-                {/* Left Eye */}
-                <circle cx="160" cy="35" r="18" fill="var(--bg-void)" stroke="var(--ph-mid)" strokeWidth="1.5" />
-                <circle cx={160 + leftEyeOffset.x} cy={35 + leftEyeOffset.y} r="7" fill="var(--ph-bright)" />
-                {/* Right Eye */}
-                <circle cx="240" cy="35" r="18" fill="var(--bg-void)" stroke="var(--ph-mid)" strokeWidth="1.5" />
-                <circle cx={240 + rightEyeOffset.x} cy={35 + rightEyeOffset.y} r="7" fill="var(--ph-bright)" />
+              <svg viewBox="0 0 280 124" className="w-full max-w-xs" role="img" aria-label="시계 눈금이 둘러진 두 눈동자">
+                {[80, 200].map(cx => (
+                  <g key={cx}>
+                    <circle cx={cx} cy="62" r="40" fill="var(--bg-void)" stroke="var(--ph-mid)" strokeWidth="1.5" />
+                    {Array.from({ length: 12 }, (_, hour) => (
+                      <line key={hour} x1={cx} y1="8" x2={cx} y2={hour % 3 ? 12 : 17} stroke="var(--ph-mid)" strokeWidth={hour % 3 ? 1 : 2.5} transform={`rotate(${hour * 30} ${cx} 62)`} />
+                    ))}
+                    <circle cx={cx + pupil.x} cy={62 + pupil.y} r="12" fill="var(--ph-bright)" />
+                  </g>
+                ))}
               </svg>
 
               {/* Step Selection Buttons */}
@@ -389,25 +350,16 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
                         : "bg-void/60 text-mid border-dim/30 hover:border-mid hover:text-bright"
                     }`}
                   >
-                    SLOT {step + 1} VIEW
+                    {step + 1}번째 시선
                   </button>
                 ))}
               </div>
 
-              {/* Phase visual state helper */}
-              <div className="text-center w-full">
-                <span className="text-[10.5px] text-[#B8D44A] font-mono tracking-wide bg-bright/5 px-2.5 py-1.5 rounded border border-[#B8D44A]/15 block">
-                  {activeStep === 0 && "SLOT 1 (3시 방향): 모니터의 우측을 바라보며 '3'을 가집니다."}
-                  {activeStep === 1 && "SLOT 2 (7시 방향): 모니터의 아래 왼쪽을 비스듬히 노리며 '7'을 가집니다."}
-                  {activeStep === 2 && "SLOT 3 (9시 방향): 모니터의 우측에서 반전되어 좌측을 쏘아보며 '9'를 가집니다."}
-                  {activeStep === 3 && "SLOT 4 (12시 방향): 정수리 위 허공을 치켜뜨며 '0'시(12시)를 가집니다."}
-                </span>
-              </div>
             </div>
 
-            <p className="text-xs text-mid uppercase leading-relaxed text-center">
-              눈동자가 지시하는 각 슬롯별 시수를 찾아내 암호를 입력하시오.<br/>
-              <span className="text-[9.5px] text-dim mt-1.5 block leading-normal">(조각을 탭하여 삽입하고 제어 보정하십시오. 수동으로 상단 SLOT VIEW 단계를 직접 변경해 시선을 재확인해도 됩니다.)</span>
+            <p className="text-[13px] text-mid leading-relaxed text-center">
+              강의계획서 귀퉁이에 눈동자가 그려져 있고, 시선이 네 번 바뀐다.<br/>
+              그 아래 교수의 메모: &ldquo;자정은 0으로 적을 것.&rdquo;
             </p>
 
             {/* Target Slots */}
@@ -433,9 +385,9 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
 
             {/* Source Pool */}
             <div className="space-y-4 text-center w-full">
-              <span className="text-[10px] text-dim font-bold tracking-wider block uppercase">[숫자 선택 패널 (0 ~ 10 선택 가능)]</span>
+              <span className="text-[10px] text-dim font-bold tracking-wider block uppercase">시선마다 숫자 하나를 고르세요</span>
               <div className="flex flex-wrap gap-2 justify-center items-center max-w-sm mx-auto">
-                {["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"].map((f, i) => (
+                {["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"].map((f, i) => (
                   <button
                     key={i}
                     onClick={() => handleQ01Place(f)}
@@ -474,7 +426,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
             {!showDiaryBook ? (
               <>
                 <p className="text-xs text-mid text-center max-w-md leading-relaxed uppercase">
-                  강의계획서의 눈동자가 가리킨 4자리 암호를 입력해 일기장의 다이얼 자물쇠를 여십시오.
+                  네 자리 다이얼 자물쇠가 걸려 있다. 교수가 자주 쓰던 번호가 있을 것이다.
                 </p>
 
                 {/* Dial numbers */}
@@ -593,10 +545,9 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
         {/* ==================== Q02: 서재 책장 정렬 ==================== */}
         {puzzle.id === "Q02" && (
           <div className="space-y-5 flex flex-col items-center">
-            <p className="text-xs text-mid uppercase leading-normal text-center max-w-md">
-              서재 비밀 책장 선반의 책들을 백신 코드 알파벳 <strong className="text-bright font-black">&apos;V - I - R - U - S&apos;</strong> 순서대로 정렬하여 숨겨진 비밀 공간의 밀실 통로를 개방하십시오.
-              <br />
-              <span className="text-[10px] text-dim mt-1 block">(책을 2개 클릭하면 서로 위치가 교환됩니다. 선택한 책은 위로 돌출됩니다.)</span>
+            <p className="text-[13px] text-mid leading-relaxed text-center max-w-md">
+              책등마다 글자가 하나씩 찍혀 있다. 순서를 바로잡으면 한 단어가 된다.<br/>
+              <span className="text-[11px] mt-1 block">책을 두 권 누르면 자리가 바뀝니다.</span>
             </p>
 
             {/* Books arrangement line */}
@@ -682,7 +633,7 @@ export default function PuzzleModal({ puzzle, onClose, onSolve, onOpenDoc, inven
                 [ CENTRAL CLIO TERMINAL: 클리오 제어 장치 ]
               </h3>
               <p className="text-xs text-mid leading-relaxed max-w-2xl px-4 text-center">
-                CLIO 파일 전송을 관리하는 가상 디바이스가 차단되어 있습니다. 지금까지 교정 안에서 수집한 4가지의 단서를 모두 슬롯에 끼워 금고를 열고, 학회 연구자료를 꺼내십시오.
+                빈 칸 네 개에 증거를 하나씩 끼우면 장치가 열린다. 아직 없는 증거는 [ MISSING ]으로 표시된다.
               </p>
             </div>
 

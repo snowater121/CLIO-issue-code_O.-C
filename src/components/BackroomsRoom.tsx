@@ -13,6 +13,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { CREATURE_IMAGE, SCENE_IMAGES } from "../assets";
+import { CueId } from "../guide";
 
 // ─────────────────────────────────────────────
 //  PROPS
@@ -21,6 +22,7 @@ interface BackroomsRoomProps {
   roomId: "secret_passage" | "kim_study";
   threatLevel: number;
   blackout2Active: boolean;
+  cue: CueId;
   solvedPuzzles: string[];
   inventory: string[];
   onThreatChange: (newLevel: number) => void;
@@ -239,7 +241,7 @@ function rx(key: string): string {
 //  MAIN COMPONENT
 // ─────────────────────────────────────────────
 export default function BackroomsRoom({
-  roomId, threatLevel, blackout2Active,
+  roomId, threatLevel, blackout2Active, cue,
   solvedPuzzles, inventory,
   onThreatChange, onRoomChange, onPuzzleSolved, onAddLog,
 }: BackroomsRoomProps) {
@@ -496,17 +498,7 @@ export default function BackroomsRoom({
         break;
 
       case "safe":
-        if (!solvedPuzzles.includes("Q23")) {
-          showRx("먼저 터미널을 확인하세요.");
-          break;
-        }
         onPuzzleSolved("__OPEN_SAFE__");
-        
-        const nextTh2 = Math.min(4, threatLevel + 1);
-        if (nextTh2 > threatLevel) {
-          onThreatChange(nextTh2);
-          onAddLog("[위협 상승] 복도 천장 배관이 쥐어짜이듯 삐걱대며 찌그러지는 쇳소리가 진동합니다. 발효 냄새가 문틈으로 스며듭니다.", "system");
-        }
         break;
 
       case "escape_kit":
@@ -552,7 +544,7 @@ export default function BackroomsRoom({
     },
   ] : [
     { id: "terminal", label: "폐 터미널",    sub: solvedPuzzles.includes("Q23") ? "완료" : "접속", x: 44, y: 63, clr: "green", dis: solvedPuzzles.includes("Q23") },
-    { id: "safe",     label: "금고",          sub: !solvedPuzzles.includes("Q23") ? "터미널 먼저" : "증거 장착", x: 11, y: 68, clr: "green", dis: !solvedPuzzles.includes("Q23") || solvedPuzzles.includes("Q09") },
+    { id: "safe",     label: "금고",          sub: "열려 있음", x: 11, y: 68, clr: "green" },
     { id: "escape_kit", label: "비상 탈출 키트", sub: inventory.includes("escape_kit") ? "획득완료" : "수집하기", x: 73, y: 69, clr: "amber", dis: inventory.includes("escape_kit") },
     { id: "run",      label: "← 통로로 복귀",                       x: 85, y: 38, clr: "blue" },
   ];
@@ -646,7 +638,7 @@ export default function BackroomsRoom({
               key={b.id}
               disabled={b.dis}
               onClick={() => handleAction(b.id)}
-              className={`absolute pointer-events-auto px-2 py-1 md:px-2.5 md:py-1.5 rounded border
+              className={`${b.id === cue ? "scene-cue " : ""}absolute pointer-events-auto px-2 py-1 md:px-2.5 md:py-1.5 rounded border
                 text-[11px] font-bold font-mono whitespace-nowrap
                 transition-all active:scale-95 shadow-lg cursor-pointer
                 ${b.dis

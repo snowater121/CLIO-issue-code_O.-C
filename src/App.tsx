@@ -40,6 +40,8 @@ import DocumentModal from "./components/DocumentModal";
 import PuzzleModal from "./components/PuzzleModal";
 import { BookshelfScene, DeskScene, ExitHatchScene, OverviewScene, SecretRoomScene } from "./components/RoomScenes";
 import { ITEM_IMAGES, SCENE_IMAGES } from "./assets";
+import { BACK_ROOM, CueId, getGuide } from "./guide";
+import GuideStrip from "./components/GuideStrip";
 import BackroomsRoom from "./components/BackroomsRoom";
 import SceneErrorBoundary from "./components/SceneErrorBoundary";
 import type { LabHotspotId } from "./three/labRoom";
@@ -82,6 +84,15 @@ const R3 = [
   [634,253,24,88,12],[659,255,17,86,13],[677,253,20,88,14],[698,256,26,85,15],
   [725,253,18,88,16],[744,255,22,86,17],[767,253,24,88,18],[792,256,17,85,19],[810,253,22,88,20]
 ];
+
+// 같은 물건이 둘씩 있던 시절의 저장 기록에서 걷어 낼 아이템
+const RETIRED_ITEMS = ["VHS", "JRNL", "KEY"];
+
+// 이만큼 진행이 없으면 CLIO가 다음 힌트를 흘린다
+const SECONDS_PER_HINT = 50;
+
+const ASK_WAY = "어디로 가야 해?";
+const ASK_SECRET = "나한테 숨기는 거 있지?";
 
 export default function App() {
   const [isBooted, setIsBooted] = useState(false);
@@ -155,6 +166,7 @@ export default function App() {
             return {
               ...initialState,
               ...parsed,
+              inventory: (parsed.inventory || []).filter((id: string) => !RETIRED_ITEMS.includes(id)),
               endingFlags: parsed.endingFlags ? { ...initialState.endingFlags, ...parsed.endingFlags } : initialState.endingFlags,
               firedInterrupts: parsed.firedInterrupts || [],
               blackout2Active: parsed.blackout2Active ?? false,
@@ -169,6 +181,10 @@ export default function App() {
   });
 
   const escaped = state.ending !== null;
+
+  const guide = getGuide(state, blackoutTriggered);
+  const [hint, setHint] = useState({ stepId: guide.id, level: 0 });
+  const hintLevel = hint.stepId === guide.id ? hint.level : 0;
 
   // Always show the title (lobby) screen initially on boot
   useEffect(() => {
@@ -377,20 +393,6 @@ export default function App() {
     }
   }, [state.currentRoomId]);
 
-  const currentRoomDesc = useMemo(() => {
-    switch (state.currentRoomId) {
-      case "bookshelf": return "오래된 대학원 가공 논문들과 가죽 앨범들이 빽빽히 조율된 목재 서가입니다.";
-      case "secret_passage": return "서가 뒤편으로 이어진 으스스하고 차가운 지하 파이프라인 우회 통로입니다.";
-      case "desk": return "음극 제어 터미널과 미세 전류 오실로스코프, 연구 일지와 낙서들이 뒤섞인 책상입니다.";
-      case "door": return "두꺼운 장갑 철망이 결합된 이중 전조 오버라이드 비상 도어입니다. 외부 통신이 차단되어 있습니다.";
-      case "secret": return "설치되지 말아야 했을 무선 격리 백그라운드 서버와 붉은 고압 전류선들이 메인 프레임을 채우고 있습니다.";
-      case "kim_study": return "김정웅 교수의 오래된 연구 공간입니다. 소형 단말기와 낡은 비상함이 보입니다.";
-      case "overview":
-      default:
-        return "자성 녹음 주파수와 브라운관의 인기가 충돌하는 LAB-317 세미나실의 기하학 외투입니다.";
-    }
-  }, [state.currentRoomId]);
-
   const getActConfig = () => {
     const act = state.currentAct;
     const solved = state.solvedPuzzles || [];
@@ -517,6 +519,42 @@ export default function App() {
     return () => clearInterval(interval);
   }, [showLobby, isBooted, escaped]);
 
+  // 다음 힌트를 꺼내고 그 문장을 돌려준다. 다 꺼냈으면 마지막 힌트를 되풀이한다.
+  const revealHint = () => {
+    const level = Math.min(hintLevel + 1, guide.hints.length);
+    if (level > hintLevel) {
+      setHint({ stepId: guide.id, level });
+      addLog(guide.hints[level - 1], "clio");
+    }
+    return guide.hints[level - 1];
+  };
+
+  // 장면을 보고 있는데 한동안 진행이 없으면 힌트를 하나씩 흘린다. 창이 열려 있는 동안은 세지 않는다.
+  const watchingScene = !showLanding && !showLobby && isBooted && !escaped && state.timeRemaining > 0
+    && !activePuzzle && !selectedDocId && !notice && !keypadOpen && !showNotepad && !finalPrompt && !showResetConfirm && !state.activeDialogue;
+  const revealHintRef = useRef(revealHint);
+  revealHintRef.current = revealHint;
+  const idleSeconds = useRef(0);
+  useEffect(() => { idleSeconds.current = 0; }, [guide.id, hintLevel]);
+  useEffect(() => {
+    if (!watchingScene) return;
+    const interval = setInterval(() => {
+      idleSeconds.current += 1;
+      if (idleSeconds.current >= SECONDS_PER_HINT) revealHintRef.current();
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [watchingScene]);
+
+  // 다음 물건이 켜지는 소리. 처음 들어왔을 때는 내지 않는다.
+  const cuedStep = useRef(guide.id);
+  useEffect(() => {
+    if (cuedStep.current === guide.id) return;
+    cuedStep.current = guide.id;
+    if (showLanding || showLobby) return;
+    const timer = setTimeout(() => audioSynth.playCue(), 900);
+    return () => clearTimeout(timer);
+  }, [guide.id]);
+
   const addLog = (message: string, type: 'system' | 'clio' | 'player' = 'system') => {
     const timestamp = new Date().toLocaleTimeString('en-GB', { hour12: false });
     setState(prev => ({
@@ -554,18 +592,22 @@ export default function App() {
     addLog("CLIO_BROADCAST_TRIGGERED", "clio");
   };
 
+  // 테이프를 줍는 순간 전력이 나간다
   useEffect(() => {
-    if (!showLobby && !showLanding && isBooted && !escaped && state.currentAct === 1 && !state.solvedPuzzles.includes("Q00")) {
+    const holdingTape = state.solvedPuzzles.includes("Q11") && !state.solvedPuzzles.includes("Q00");
+    if (!showLobby && !showLanding && isBooted && !escaped && state.currentAct === 1 && holdingTape) {
       const timer = setTimeout(() => {
         setBlackoutTriggered(true);
-        addLog("위험: 전력 계통 과전류 퓨즈 정전 발생!", "system");
-        triggerClioInterrupt("어머, 전기 배선 편조 용량이 못 버텼나 봐요... 주사선 전하량이 차단되었어요. 칠흑 속에서 배터리 레버를 조율해 주세요!");
-      }, 10000);
+        audioSynth.playGlitch();
+        addLog("위험: 정전 발생. 비상 배터리가 필요합니다.", "system");
+      }, 1800);
       return () => clearTimeout(timer);
     } else {
       setBlackoutTriggered(false);
     }
   }, [state.currentAct, state.solvedPuzzles, showLobby, showLanding, isBooted, escaped]);
+
+  const cueClass = (id: CueId) => (guide.cue === id ? "scene-cue relative" : "");
 
   const showLab3D = state.currentRoomId === "overview" && !lab3DUnavailable;
 
@@ -574,8 +616,7 @@ export default function App() {
       case "shelf": setState(prev => ({ ...prev, currentRoomId: "bookshelf" })); break;
       case "door": setState(prev => ({ ...prev, currentRoomId: "door" })); break;
       case "desk": setState(prev => ({ ...prev, currentRoomId: "desk" })); break;
-      case "vhs": handlePointAndClickInteraction("vhs"); break;
-      case "tape31": handlePointAndClickInteraction("vhs_tape_31"); break;
+      case "tape": handlePointAndClickInteraction("vhs_tape_31"); break;
       case "lever": handlePointAndClickInteraction("battery_fuse"); break;
     }
   };
@@ -640,7 +681,7 @@ export default function App() {
       }
       else if (puzzleId === "Q06") {
         addLog("교수 일기장 해독 성공!", "system");
-        addLog("획득: 사물함 열쇠 (Key_01) & 교수 일기장 (diary_37)", "system");
+        addLog("획득: 연구실 열쇠, 전 교수의 일기장", "system");
       }
       else if (puzzleId === "Q16") {
         nextAct = 3;
@@ -649,7 +690,7 @@ export default function App() {
         addLog("획득: PC통신 대화 기록 (kakao_log)", "system");
         addLog("ACT 2 클리어 // ACT 3 [균열 주파수 전송] 진입 완료!", "system");
         setTimeout(() => {
-          triggerClioInterrupt("제발... 사물함을 열지 말아 주세요. 거기에 뚫린 천공 카드 구멍은 절 자선 격리할 비밀 백신 코드를 가리키니까요...");
+          triggerClioInterrupt("그 대화, 보셨군요. 다들 싸우면 아무도 안 나갈 줄 알았어요... 제발 책장은 건드리지 마세요. 뒤섞인 채로 두면 안 돼요?");
         }, 1200);
       }
       else if (puzzleId === "Q04") {
@@ -673,7 +714,7 @@ export default function App() {
         addLog("획득: 학회 공동 연구자료 (conference_pdf)", "system");
         addLog("ACT 3 클리어 // ACT 4 [천공 구멍 일치] 진입 완료!", "system");
         setTimeout(() => {
-          triggerClioInterrupt("안 돼요... 백신 패스코드가 거의 인양 도출되려고 해요... 제발 절 어둠 속에 혼자 두지 말아요...");
+          triggerClioInterrupt("안 돼요... 그 자료만은 읽지 마세요. 제 책상으로도 오지 마세요. 판독기는 고장 났어요. 정말이에요...");
         }, 1200);
       }
       else if (puzzleId === "Q21") {
@@ -732,22 +773,26 @@ export default function App() {
         label: "강의계획서 날짜 암호",
         type: InteractableType.PUZZLE,
         data: {
-          crypticHint: "모니터 속 눈동자가 순서대로 정합하는 3시/7시/9시/12시 시계 방향 암호를 해독하십시오.",
-          detailHint: "모니터 눈동자를 보고 3시 - 7시 - 9시 - 12시(0시) 시각을 가리키는 숫자를 순서대로 조합해 슬롯에 채우십시오.",
+          crypticHint: "",
+          detailHint: "",
           solution: "3790"
         }
       });
     }
 
     // ACT 2 logic
+    else if (type === 'diary_lock' && state.currentAct < 2) {
+      audioSynth.playFailure();
+      setNotice("전 교수의 일기장입니다. 네 자리 다이얼 자물쇠가 걸려 있습니다.\n\n번호를 알아내면 다시 와야겠습니다.");
+    }
     else if (type === 'diary_lock') {
       setActivePuzzle({
         id: "Q06",
         label: "전 교수 일기장 해제",
         type: InteractableType.PUZZLE,
         data: {
-          crypticHint: "강의 계획서 모니터 눈동자가 지시한 최종 암호 방향에 맞춰 다이얼을 수정하십시오.",
-          detailHint: "암호는 기하학 눈동자 방향(3시-7시-9시-12시)으로 도출한 것과 동일합니다. 해당 4자리 숫자를 각 다이얼 자릿수에 적용하여 해제하십시오.",
+          crypticHint: "",
+          detailHint: "",
           solution: "3790"
         }
       });
@@ -767,12 +812,14 @@ export default function App() {
 
     // ACT 3 & SECRET
     else if (type === 'cabinet_lock') {
-      if (state.inventory.includes("Key_01")) {
+      if (state.solvedPuzzles.includes("Q04")) {
+        setNotice("빈 사물함입니다. 천공 카드는 이미 꺼냈습니다.");
+      } else if (state.inventory.includes("Key_01")) {
         handlePuzzleSolved("Q04", "punch_card");
-        setNotice("사물함 문을 획득한 열쇠(Key_01)로 철컥 해방하였습니다!\n\n안쪽 수납칸 하단에서 반투명 가공된 수첩 틈새 천공 장치 카드(punch_card)를 획득했습니다!\n\n[획득물: 천공 패치 카드]");
+        setNotice("일기장에서 나온 열쇠가 맞습니다.\n\n사물함 안쪽에 구멍 네 개가 뚫린 반투명 카드가 있습니다. 무언가에 겹쳐 보는 물건 같습니다.\n\n[획득: 천공 카드]");
       } else {
         audioSynth.playFailure();
-        setNotice("잠긴 사물함 수납장 격벽입니다. 내부 기물을 열려면 열쇠(Key_01)가 필요합니다.");
+        setNotice("사물함이 잠겨 있습니다. 작은 열쇠 구멍이 보입니다.");
       }
     }
     else if (type === 'books_spelling') {
@@ -791,20 +838,18 @@ export default function App() {
       handlePuzzleSolved("Q23", "kim_log");
       setNotice("죽어가는 낡은 터미널을 클릭하여 교신 기록 수집 완료!\n\n김정웅 교수의 고립된 잔상 전송 채팅 오류로그를 Evidence Archive에 분석 정착시켰습니다.");
     }
-    else if (type === 'safe_box' || type === 'vaccine_safe_terminal') {
-      if (!state.solvedPuzzles.includes("Q23")) {
-        audioSynth.playFailure();
-        setNotice("금고 보안 제어장치가 잠겨 있습니다.\n\n해제를 진행하려면 먼저 옆에 있는 김정웅 교수의 대화 모니터 터미널의 교신 기록을 수집 완료하여 메인 프레임을 우회하십시오.");
+    else if (type === 'safe_box') {
+      setNotice("금고 문은 이미 열려 있고, 안은 비어 있습니다. 쪽지 한 장만 남았습니다.\n\n'학회 자료는 극비 밀실의 제어 장치로 옮겼네. 증거 네 가지를 모두 갖춘 사람만 꺼낼 수 있게. — 김정웅'");
+    }
+    else if (type === 'vaccine_safe_terminal') {
+      if (state.solvedPuzzles.includes("Q09")) {
+        setNotice("제어 장치는 이미 풀렸습니다. 학회 연구자료는 증거 보관함에 있습니다.");
       } else {
         setActivePuzzle({
           id: "Q09",
-          label: "학회 자료 금고 해제",
+          label: "클리오 제어 장치",
           type: InteractableType.PUZZLE,
-          data: {
-            crypticHint: "금고는 번호로 열리지 않습니다. 지금까지 모은 증거를 제어 장치의 빈 슬롯에 끼우십시오.",
-            detailHint: "일기장, PC통신 대화 기록, 김정웅 교수의 교신 로그, 비상 탈출 키트를 각각 [삽입하기]로 끼운 뒤 승인 버튼을 누르십시오.",
-            solution: ""
-          }
+          data: { crypticHint: "", detailHint: "", solution: "" }
         });
       }
     }
@@ -818,7 +863,7 @@ export default function App() {
           type: InteractableType.PUZZLE,
           data: {
             crypticHint: "천공 카드를 마우스로 드래그 융합해 학회자료 문서 위에 정확히 오버랩 일치시키십시오.",
-            detailHint: "오버레이 구멍들을 겹쳐 구역 원점에 (X: 120, Y: 60) 매치하면 1-9-9-7 숫자가 드러납니다.",
+            detailHint: "카드의 구멍을 문서의 숫자 위에 맞추십시오.",
             solution: "1997"
           }
         });
@@ -830,25 +875,22 @@ export default function App() {
 
     // Fallbacks
     else {
-      if (type === 'vhs') {
-        if (state.inventory.includes('VHS')) return;
-        setState(prev => ({ ...prev, inventory: [...prev.inventory, 'VHS'] }));
-        addLog("획득: 기존 VHS 비디오 테이프", "system");
-      } else if (type === 'journal') {
-        if (state.inventory.includes('JRNL')) return;
-        setState(prev => ({ ...prev, inventory: [...prev.inventory, 'JRNL'] }));
-        addLog("획득: 기존 연구 수첩 일기", "system");
-      } else if (type === 'key') {
-        if (state.inventory.includes('KEY')) return;
-        setState(prev => ({ ...prev, inventory: [...prev.inventory, 'KEY'] }));
-        addLog("획득: 기존 서랍 열쇠", "system");
-      } else if (type === 'papers') {
+      if (type === 'papers') {
         addLog("MEMO_INSPECTED", "player");
         setNotice("책상 위에 흩어져 있는 오래된 엽서 기록:\n\n'11월 03일 — CLIO 시스템 최초 구동일. 우리의 기념비적인 작동일에 무사히 회선 연결을 마쳤구나. 11월 3일을 항상 기억하거라. — J.H.C'");
       } else if (type === 'drawer') {
-        if (state.inventory.includes('NOTE')) return;
+        if (state.inventory.includes('NOTE')) {
+          setNotice("서랍은 비어 있습니다.");
+          return;
+        }
+        if (!state.inventory.includes('Key_01')) {
+          audioSynth.playFailure();
+          setNotice("서랍이 잠겨 있습니다. 작은 열쇠 구멍이 보입니다.");
+          return;
+        }
         setState(prev => ({ ...prev, inventory: [...prev.inventory, 'NOTE'] }));
-        addLog("획득: 비밀 수첩 메모지", "system");
+        addLog("획득: 서랍 속 메모", "system");
+        setSelectedDocId("NOTE");
       } else if (type === 'escape_kit') {
         if (state.inventory.includes('escape_kit')) return;
         setState(prev => ({ ...prev, inventory: [...prev.inventory, 'escape_kit'] }));
@@ -926,8 +968,11 @@ export default function App() {
     let nextRoomId = state.currentRoomId;
     let nextBlackout2Active = state.blackout2Active ?? false;
 
+    // 길을 묻는 말은 AI 없이도 항상 답한다
+    if (normalizedText === ASK_WAY) localResponse = revealHint();
+    else if (normalizedText === ASK_SECRET) localResponse = guide.line;
     // Check if player is currently under Ambush crisis
-    if (state.threatLevel && state.threatLevel >= 5) {
+    else if (state.threatLevel && state.threatLevel >= 5) {
       nextThreatLevel = 2;
       shouldUpdateState = true;
       localResponse = `[ 탕! 격렬한 총성과 생명체 후퇴 ]\n\n지하 갱도 함몰부에 갇히기 직전, 바닥에 떨어진 낡은 실탄 권총을 급히 집어 들고 괴생명체의 빛나고 이질적인 발광 배아 코어를 향해 힘껏 방아쇠를 당겼습니다! [SFX: 탕!]\n\n총탄이 괴생명체의 고압 축적 코어에 관통하며 강력한 연쇄 충격이 발생합니다! 끼에에에엑—! 기분 나쁜 초고파 비명을 지른 촉수 덩어리는 어둠 속 환배기 파이프라인 깊숙이 미끄러지듯 서둘러 퇴각했습니다!\n\n(위협 수준이 안전 역인 LEVEL 2로 안정화되었습니다!)`;
@@ -1182,7 +1227,7 @@ export default function App() {
             setShowLobby(false);
             addLog(isProf ? "PROFESSOR_RECOGNIZED: CRITICAL_SEQUENCE_ACCESS" : `AUTHORIZED_ENTRY: ${name}`, 'system');
             if (!isResuming) setTimeout(() => {
-              triggerClioInterrupt(`${name}님, 오늘 과제 마감인 거 아시죠? 단말기 열어드릴게요, 컴파일만 하시면 돼요!`);
+              triggerClioInterrupt(`${name}님, 오늘 과제 마감인 거 아시죠? 연구실은 편하게 둘러보세요. 바닥에 굴러다니는 테이프만 빼고요. 오래된 거라 만지면 전기가 나갈지도 몰라요!`);
             }, 1000);
           }} 
           onReset={handleReset} 
@@ -1393,9 +1438,7 @@ export default function App() {
                  <h2 className="text-xl font-black text-bright tracking-widest uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] flex items-center gap-1.5">
                    <Compass className="w-4 h-4 text-bright animate-spin" style={{ animationDuration: "12s" }} /> {currentRoomName}
                  </h2>
-                 <p className="text-[10px] text-mid font-semibold py-1 tracking-wider uppercase">
-                   {currentRoomDesc}
-                 </p>
+                 <GuideStrip guide={guide} hintLevel={hintLevel} onHint={() => { audioSynth.playClick(); revealHint(); }} />
               </div>
 
               {/* GRAPHICAL SVG VIEWPORT RENDER ENGINE */}
@@ -1441,14 +1484,14 @@ export default function App() {
                              shelf: true,
                              door: true,
                              desk: true,
-                             vhs: !state.inventory.includes('VHS'),
-                             tape31: state.solvedPuzzles.includes('Q00') && !state.inventory.includes('TAPE-31'),
+                             tape: !state.inventory.includes('TAPE-31'),
                              lever: blackoutTriggered && !state.solvedPuzzles.includes('Q00'),
                            }}
                            shelfOpen={state.solvedPuzzles.includes('Q02') || state.currentAct >= 4}
                            blackout={blackoutTriggered}
                            graffiti={state.loopCount > INITIAL_LOOP_COUNT ? LOOP_GRAFFITI : null}
                            phase={state.phase}
+                           cue={guide.cue}
                            onSelect={handleLabSelect}
                            onUnavailable={() => setLab3DUnavailable(true)}
                          />
@@ -1457,27 +1500,29 @@ export default function App() {
                    )}
 
                    {state.currentRoomId === "overview" && !showLab3D && (
-                     <OverviewScene state={state} blackout={blackoutTriggered} onInteract={handlePointAndClickInteraction} onMove={roomId => setState(prev => ({ ...prev, currentRoomId: roomId }))} />
+                     <OverviewScene state={state} cue={guide.cue} blackout={blackoutTriggered} onInteract={handlePointAndClickInteraction} onMove={roomId => setState(prev => ({ ...prev, currentRoomId: roomId }))} />
                    )}
                    {state.currentRoomId === "bookshelf" && (
-                     <BookshelfScene state={state} onInteract={handlePointAndClickInteraction} onMove={roomId => setState(prev => ({ ...prev, currentRoomId: roomId }))} />
+                     <BookshelfScene state={state} cue={guide.cue} onInteract={handlePointAndClickInteraction} onMove={roomId => setState(prev => ({ ...prev, currentRoomId: roomId }))} />
                    )}
                    {state.currentRoomId === "desk" && (
                      <DeskScene
                        state={state}
+                       cue={guide.cue}
                        onInteract={handlePointAndClickInteraction}
                        onTalk={() => setState(prev => ({ ...prev, activeDialogue: prev.activeDialogue || { messages: [], isProcessing: false } }))}
                      />
                    )}
-                   {state.currentRoomId === "door" && <ExitHatchScene onKeypad={() => setKeypadOpen(true)} onLever={handleKillSwitch} />}
+                   {state.currentRoomId === "door" && <ExitHatchScene cue={guide.cue} onKeypad={() => setKeypadOpen(true)} onLever={handleKillSwitch} />}
                    {state.currentRoomId === "secret" && (
-                     <SecretRoomScene state={state} onInteract={handlePointAndClickInteraction} onMove={roomId => setState(prev => ({ ...prev, currentRoomId: roomId }))} />
+                     <SecretRoomScene state={state} cue={guide.cue} onInteract={handlePointAndClickInteraction} onMove={roomId => setState(prev => ({ ...prev, currentRoomId: roomId }))} />
                    )}
 
                    {/* BackroomsRoom Encounter Screen (Coaxial Video Link) */}
                    {(state.currentRoomId === "secret_passage" || state.currentRoomId === "kim_study") && (
                      <BackroomsRoom
                        roomId={state.currentRoomId as "secret_passage" | "kim_study"}
+                       cue={guide.cue}
                        threatLevel={state.threatLevel ?? 0}
                        blackout2Active={state.blackout2Active ?? false}
                        solvedPuzzles={state.solvedPuzzles}
@@ -1699,9 +1744,9 @@ export default function App() {
                        <button
                          onClick={() => {
                            audioSynth.playClick();
-                           setState(prev => ({ ...prev, currentRoomId: "overview" }));
+                           setState(prev => ({ ...prev, currentRoomId: BACK_ROOM[prev.currentRoomId] ?? "overview" }));
                          }}
-                         className="px-2.5 py-1.5 bg-card border border-bright hover:bg-void text-bright font-black text-[10px] md:text-xs uppercase tracking-widest rounded cursor-pointer transition-all active:scale-95 flex items-center gap-1"
+                         className={`${cueClass("back")} px-2.5 py-1.5 bg-card border border-bright hover:bg-void text-bright font-black text-[10px] md:text-xs uppercase tracking-widest rounded cursor-pointer transition-all active:scale-95 flex items-center gap-1`}
                        >
                          <ArrowLeft className="w-3.5 h-3.5" /> [ ← 이전 구역으로 ]
                        </button>
@@ -1714,7 +1759,7 @@ export default function App() {
                              audioSynth.playClick();
                              setState(prev => ({ ...prev, currentRoomId: "bookshelf" }));
                            }}
-                           className="px-2.5 py-1.5 bg-void border border-dim hover:text-bright hover:border-bright rounded transition-colors"
+                           className={`${cueClass("shelf")} px-2.5 py-1.5 bg-void border border-dim hover:text-bright hover:border-bright rounded transition-colors`}
                          >
                            [ 서재 책장 ]
                          </button>
@@ -1723,16 +1768,16 @@ export default function App() {
                              audioSynth.playClick();
                              setState(prev => ({ ...prev, currentRoomId: "desk" }));
                            }}
-                           className="px-2.5 py-1.5 bg-void border border-dim hover:text-bright hover:border-bright rounded transition-colors"
+                           className={`${cueClass("desk")} px-2.5 py-1.5 bg-void border border-dim hover:text-bright hover:border-bright rounded transition-colors`}
                          >
-                           [ 업무 책상 ]
+                           [ 연구실 책상 ]
                          </button>
                          <button 
                            onClick={() => {
                              audioSynth.playClick();
                              setState(prev => ({ ...prev, currentRoomId: "door" }));
                            }}
-                           className="px-2.5 py-1.5 bg-void border border-dim hover:text-bright hover:border-bright rounded transition-colors"
+                           className={`${cueClass("door")} px-2.5 py-1.5 bg-void border border-dim hover:text-bright hover:border-bright rounded transition-colors`}
                          >
                            [ 비상 해치 ]
                          </button>
@@ -1745,7 +1790,7 @@ export default function App() {
                                }}
                                className="px-2.5 py-1.5 bg-void border border-[#00ff66] text-[#00ff66] hover:bg-[#00ff66]/10 hover:border-[#00ff66] rounded transition-colors text-[10px] md:text-xs font-black"
                              >
-                               [ 백신 밀실 ]
+                               [ 극비 밀실 ]
                              </button>
                              <button 
                                onClick={() => {
@@ -1851,18 +1896,9 @@ export default function App() {
                           let itemLabel = itemId;
                           let itemIcon = <Tape className="w-6 h-6 text-bright mb-1" />;
 
-                          if (itemId === "VHS") {
-                            itemLabel = "VHS 테이프";
-                            itemIcon = <Tape className="w-6 h-6 text-[#B8D44A] mb-1 animate-pulse" />;
-                          } else if (itemId === "JRNL") {
-                            itemLabel = "연구 일지";
-                            itemIcon = <BookOpen className="w-6 h-6 text-[#B8D44A] mb-1" />;
-                          } else if (itemId === "KEY") {
-                            itemLabel = "서랍 열쇠";
-                            itemIcon = <KeyIcon className="w-6 h-6 text-[#E8B84A] mb-1" />;
-                          } else if (itemId === "NOTE") {
-                            itemLabel = "비상 메모";
-                            itemIcon = <FileText className="w-6 h-6 text-bright mb-1 animate-pulse" />;
+                          if (itemId === "NOTE") {
+                            itemLabel = "서랍 속 메모";
+                            itemIcon = <FileText className="w-6 h-6 text-bright mb-1" />;
                           } else if (itemId === "TAPE-31") {
                             itemLabel = "TAPE-31";
                             itemIcon = <Tape className="w-6 h-6 text-[#20a0ff] mb-1 animate-pulse" />;
@@ -1876,7 +1912,7 @@ export default function App() {
                             itemLabel = "김정웅 로그";
                             itemIcon = <FileText className="w-6 h-6 text-bright mb-1" />;
                           } else if (itemId === "Key_01") {
-                            itemLabel = "사물함 열쇠";
+                            itemLabel = "연구실 열쇠";
                             itemIcon = <KeyIcon className="w-6 h-6 text-[#a0ff30] mb-1" />;
                           } else if (itemId === "kakao_log") {
                             itemLabel = "PC통신 대화";
@@ -1885,10 +1921,10 @@ export default function App() {
                             itemLabel = "천공 카드";
                             itemIcon = <FileText className="w-6 h-6 text-[#ff50a0] mb-1" />;
                           } else if (itemId === "conference_pdf") {
-                            itemLabel = "학술 세미나";
+                            itemLabel = "학회 자료";
                             itemIcon = <BookOpen className="w-6 h-6 text-[#50ffa0] mb-1" />;
                           } else if (itemId === "vaccine_code_1997") {
-                            itemLabel = "백신 오버라이드";
+                            itemLabel = "백신 코드";
                             itemIcon = <FileText className="w-6 h-6 text-[#00ffcc] mb-1 animate-bounce" />;
                           } else if (itemId === "escape_kit") {
                             itemLabel = "비상 탈출 키트";
@@ -2095,9 +2131,9 @@ export default function App() {
 
               <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-1">
                 {/* Note 1: VHS */}
-                {state.inventory.includes('VHS') ? (
+                {state.inventory.includes('TAPE-31') ? (
                   <div className="p-3 border border-neutral-900 bg-black/40 rounded space-y-1.5 text-xs text-zinc-300">
-                    <p className="font-extrabold text-[#B8D44A]">[ VHS 비디오 테이프 라벨 필기 ]</p>
+                    <p className="font-extrabold text-[#B8D44A]">[ TAPE-31 라벨 ]</p>
                     <p className="bg-void/50 p-2 font-mono text-[11px] border border-neutral-900 leading-normal text-zinc-400 text-center">
                       "1997-11-03 / CLIO BOOT LOG v0.1 / DO NOT ERASE"
                     </p>
@@ -2107,9 +2143,9 @@ export default function App() {
                 )}
 
                 {/* Note 2: Diary */}
-                {state.inventory.includes('JRNL') ? (
+                {state.inventory.includes('diary_37') ? (
                   <div className="p-3 border border-neutral-900 bg-black/40 rounded space-y-1.5 text-xs text-zinc-300">
-                    <p className="font-extrabold text-[#B8D44A]">[ 교수 일기장 마지막 페이지의 필사본 ]</p>
+                    <p className="font-extrabold text-[#B8D44A]">[ 전 교수의 일기장에서 ]</p>
                     <div className="bg-void/50 p-2 font-mono text-[11px] border border-neutral-900 leading-normal text-zinc-400">
                       "CLIO 탄생: 11월 03일. 그날의 파동 충격을 결코 잊을 수 없다. — J.H.C"
                     </div>
@@ -2258,11 +2294,7 @@ function ClioChat({ session, phase, onClose, onSend }: { session: any, phase: nu
     return "[CLIO_BROADCAST]";
   };
 
-  const QUICK_HINTS = [
-    "안녕, 누구야?",
-    "일기장에 숨겨진 방전 번호가 뭐야?",
-    "책상 서랍 열쇠는 어디 있어?"
-  ];
+  const QUICK_HINTS = ["안녕, 누구야?", ASK_WAY, ASK_SECRET];
 
   return (
     <motion.div 
