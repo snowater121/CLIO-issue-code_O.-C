@@ -1,4 +1,4 @@
-import { Fragment, MouseEvent, useEffect, useRef, useState } from "react";
+import { Fragment, PointerEvent, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { SCENE_IMAGES } from "../assets";
 import { CueId } from "../guide";
@@ -19,16 +19,16 @@ interface BackroomsRoomProps {
   userName: string | null;
   onMove: (roomId: string, passage: Passage) => void;
   onInteract: (type: "dead_terminal" | "safe_box" | "wall_note" | "escape_kit") => void;
-  onPowerRestored: () => void;
+  onBreaker: () => void;
   onFreed: () => void;
   onLoseTime: (seconds: number) => void;
   onAddLog: (message: string, type?: LogType) => void;
 }
 
 /** 전력이 끊겼을 때 유일하게 빛나는 배전함 */
-function Breaker({ x, y, onReset }: { x: number; y: number; onReset: () => void }) {
+function Breaker({ x, y, onOpen }: { x: number; y: number; onOpen: () => void }) {
   return (
-    <g className="cursor-pointer" role="button" tabIndex={0} aria-label="비상 배전반 레버" onClick={onReset} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") onReset(); }}>
+    <g className="cursor-pointer" role="button" tabIndex={0} aria-label="비상 배전반 레버" onClick={onOpen} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}>
       <rect x={x - 38} y={y - 45} width="76" height="90" fill="#0b0504" stroke="#7a1408" strokeWidth="3" />
       <rect x={x - 26} y={y - 33} width="52" height="66" fill="#1a0a06" />
       <rect x={x - 4} y={y - 26} width="8" height="36" fill="#6b5a3a" />
@@ -44,7 +44,7 @@ interface Action { id: ActionId; label: string; sub?: string; x: number; y: numb
 
 export default function BackroomsRoom({
   roomId, passage, paused, cue, solvedPuzzles, inventory, userName,
-  onMove, onInteract, onPowerRestored, onFreed, onLoseTime, onAddLog,
+  onMove, onInteract, onBreaker, onFreed, onLoseTime, onAddLog,
 }: BackroomsRoomProps) {
   const [light, setLight] = useState({ x: 50, y: 50 });
   const [doorOpen, setDoorOpen] = useState(false);
@@ -84,17 +84,10 @@ export default function BackroomsRoom({
     );
   }
 
-  const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
+  const aimFlashlight = (e: PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     setLight({ x: ((e.clientX - rect.left) / rect.width) * 100, y: ((e.clientY - rect.top) / rect.height) * 100 });
-  };
-
-  const restorePower = () => {
-    audioSynth.playPowerFlicker();
-    audioSynth.playThud();
-    onAddLog("배전반 레버를 올렸습니다. 발전기가 돌고 불이 돌아옵니다.", "player");
-    onPowerRestored();
   };
 
   const act = (id: ActionId) => {
@@ -102,9 +95,7 @@ export default function BackroomsRoom({
       case "enter_lab": return onMove("kim_study", freed ? "inside" : "none"); // 아직 그것이 있으면 App이 통로 건너기로 돌려세운다
       case "listen": return react(freed ? "물방울 소리뿐입니다. 이제 아무도 말하지 않습니다." : "멀리서 말소리가 들립니다. 라디오를 틀어 놓은 것 같습니다.");
       case "terminal":
-        onInteract("dead_terminal");
-        if (!freed) onAddLog("문밖에서 누군가 방금 읽은 글을 그대로 따라 읽습니다.");
-        return;
+        return onInteract("dead_terminal");
       case "safe": return onInteract("safe_box");
       case "wall_note": return onInteract("wall_note");
       case "escape_kit": return onInteract("escape_kit");
@@ -129,7 +120,7 @@ export default function BackroomsRoom({
   const mask = `radial-gradient(circle 160px at ${light.x}% ${light.y}%, transparent 65%, black 100%)`;
 
   return (
-    <div className="relative w-full h-full select-none" onMouseMove={handleMouseMove}>
+    <div className={`relative w-full h-full select-none ${dark ? "touch-none" : ""}`} onPointerDown={aimFlashlight} onPointerMove={aimFlashlight}>
       <svg viewBox="0 0 800 480" className="w-full h-full font-mono animate-fade-in">
         <image href={inStudy ? SCENE_IMAGES.kimStudy : SCENE_IMAGES.corridor} width="800" height="480" preserveAspectRatio="none" style={{ imageRendering: "pixelated" }} />
         <rect width="800" height="480" fill="#000" opacity={dark ? 0.88 : 0} style={{ transition: "opacity 0.6s" }} />
@@ -142,7 +133,7 @@ export default function BackroomsRoom({
             <text x="604" y="173" fill="#241d06" fontSize="11" textAnchor="middle">— 정웅</text>
           </g>
         )}
-        {inStudy && dark && <Breaker x={716} y={165} onReset={restorePower} />}
+        {inStudy && dark && <Breaker x={716} y={165} onOpen={onBreaker} />}
       </svg>
 
       {dark && (

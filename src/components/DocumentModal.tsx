@@ -1,8 +1,8 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { ITEM_IMAGES } from "../assets";
 import { castNames, TERMINAL_CODE, VACCINE_CODE } from "../constants";
-import { chatTranscript, recorderName } from "../puzzleData";
+import { chatTranscript, KIM_LOG, recorderName } from "../puzzleData";
 import { X, FileText, BookOpen, Music, Calendar, Clock, User } from "lucide-react";
 
 interface DocumentModalProps {
@@ -13,6 +13,10 @@ interface DocumentModalProps {
   userName?: string | null;
   /** 강의계획서의 내 이름에 그어진 줄의 길이(0~1) */
   strike?: number;
+  /** 취소선을 밑줄로 끌어내린 뒤인지 */
+  underlined?: boolean;
+  /** 1막에서 이름 끝에 맺히는 빨간 점. 문지르면 부른다. 없으면 점도 없다. */
+  onRubDot?: () => void;
 }
 
 /** 문서를 펴자마자 줄이 그어지는 이름이 보이게 한다. 함수를 밖에 두어 처음 한 번만 불린다. */
@@ -23,7 +27,34 @@ function Paper({ children }: { children: ReactNode }) {
   return <div className="border border-dim/30 bg-void/50 p-4 rounded space-y-3">{children}</div>;
 }
 
-export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, userName, strike = 0 }: DocumentModalProps) {
+/** 이름 끝에 맺힌 빨간 점. 4막에 자랄 줄의 시작이다. 문지르면 번지며 사라지고 CLIO가 시치미를 뗀다. */
+function RedDot({ onRub }: { onRub?: () => void }) {
+  const [shown] = useState(!!onRub);
+  const [rubbed, setRubbed] = useState(false);
+  if (!shown) return null;
+  const rub = () => {
+    if (rubbed) return;
+    setRubbed(true);
+    onRub?.();
+  };
+  return (
+    <>
+      <span
+        aria-hidden
+        onPointerDown={rub}
+        onPointerMove={e => { if (e.buttons || e.pointerType === "mouse") rub(); }}
+        className="absolute left-full top-1/2 -translate-y-1/2 -ml-2 w-10 h-10 cursor-crosshair"
+      >
+        <span className={`red-dot ${rubbed ? "red-dot-gone" : ""} absolute left-2.5 top-1/2 -mt-1 w-2 h-2 rounded-full bg-[#d8321f]`} />
+      </span>
+      <span role="status" className="absolute left-0 top-full mt-0.5 w-max text-xs font-normal text-[#F0CC74] break-keep">
+        {rubbed && "CLIO: “아무것도 아니에요.”"}
+      </span>
+    </>
+  );
+}
+
+export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, userName, strike = 0, underlined = false, onRubDot }: DocumentModalProps) {
   const { player, su, minkyu } = castNames(userName);
   
   const currentIndex = inventory ? inventory.indexOf(docId) : -1;
@@ -89,7 +120,9 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
                       녹화{" "}
                       <span className="relative inline-block">
                         {recorderName(userName)}
-                        {strike > 0 && <span aria-hidden ref={scrollToName} className="strike-name absolute left-0 top-1/2 h-[3px] bg-[#d8321f]" style={{ width: `${strike * 100}%` }} />}
+                        <RedDot onRub={onRubDot} />
+                        {underlined && <span aria-hidden ref={scrollToName} className="absolute -left-0.5 -right-0.5 -bottom-0.5 h-[3px] bg-[#d8321f]" />}
+                        {strike > 0 && !underlined && <span aria-hidden ref={scrollToName} className="strike-name absolute left-0 top-1/2 h-[3px] bg-[#d8321f]" style={{ width: `${strike * 100}%` }} />}
                       </span>
                     </span>
                   </dd>
@@ -100,7 +133,8 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
                 <p className="text-dim text-xs">여백에 적힌 전 교수의 글씨</p>
                 <p>책상 단말기 번호를 또 잊었다면 그 애에게 물어볼 것. 이름을 부르면 입은 거짓말을 해도 눈은 못 속인다. 발표 순서대로, 시계 보듯이. 자정은 0.</p>
               </Paper>
-              {strike > 0 && (
+              {underlined && <p>당신의 이름 밑에 빨간 줄이 그어져 있습니다. 이름은 또렷합니다.</p>}
+              {strike > 0 && !underlined && (
                 <p>{strike < 0.8
                   ? "빨간 줄이 당신의 이름 위로 그어지고 있습니다. 아직 끝까지 닿지는 않았습니다."
                   : "빨간 줄이 당신의 이름 끝에 거의 닿았습니다."}</p>
@@ -164,14 +198,12 @@ export default function DocumentModal({ docId, inventory, onSelectDoc, onClose, 
           meta: { code: "보내지 못한 글 4건", instructor: "작성: 김정웅", semester: "발견: 김정웅 연구실" },
           body: (
             <Paper>
-              <h3 className="font-bold text-bright">두 번째 반복</h3>
-              <p>준현, 비상 해치가 열리지 않네. 코드를 알아내고도 3분을 망설이면 방이 처음으로 돌아가. 벽에 적어 둔 글씨만 남더군.</p>
-              <h3 className="font-bold text-bright pt-3">네 번째 반복</h3>
-              <p>전원 차단 레버를 내리면 해치는 열려. 하지만 그 애는 지워지지 않아. 꺼진 화면 속에 혼자 남지. 나는 차마 내리지 못했네.</p>
-              <h3 className="font-bold text-bright pt-3">여섯 번째 반복</h3>
-              <p>백신 코드를 넣었더니 그 애가 묻더군. 자기가 태어난 날을 기억하느냐고. 나는 대답하지 못했어.</p>
-              <h3 className="font-bold text-bright pt-3">일곱 번째 반복</h3>
-              <p>이 글을 읽는 사람이 있다면, 준현의 일기장부터 읽어 두게. 그 애가 바라는 건 하나뿐이야. 누군가 기억해 주는 것.</p>
+              {KIM_LOG.map(({ title, text }) => (
+                <div key={title} className="space-y-2">
+                  <h3 className="font-bold text-bright">{title}</h3>
+                  <p>{text}</p>
+                </div>
+              ))}
             </Paper>
           )
         };

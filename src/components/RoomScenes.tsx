@@ -176,8 +176,13 @@ export function DeskScene({ state, cue, onInteract, onTalk }: Omit<SceneProps, "
       {state.currentAct === 2 && solved("Q06") && !solved("Q16") && (
         <Hotspot box={[550, 208, 226, 140]} label="대화 복원 프린터" cue={cue === "printer"} onClick={() => onInteract("clio_printer")} />
       )}
-      {/* 수첩의 앞장을 읽고 나면 강의계획서를 다시 펴 볼 까닭이 생긴다 */}
-      {state.currentAct >= 4 && solved("OLD_PAGE") && (
+      {/* 수첩의 앞장을 읽고 나면 테이프를, 테이프를 보고 나면 강의계획서를 볼 까닭이 생긴다 */}
+      {state.currentAct >= 4 && solved("OLD_PAGE") && !solved("FIRST_SIGNAL") && !solved("MY_NAME") && (
+        <Hotspot box={[590, 322, 72, 62]} label="TAPE-31 틀기" cue={cue === "player"} onClick={() => onInteract("play_tape")}>
+          <img src={ITEM_IMAGES["TAPE-31"]} alt="" className="w-full h-full object-contain [image-rendering:pixelated]" />
+        </Hotspot>
+      )}
+      {state.currentAct >= 4 && (solved("FIRST_SIGNAL") || solved("MY_NAME")) && (
         <Hotspot box={[590, 322, 72, 62]} label="강의계획서" cue={cue === "syllabus"} onClick={() => onInteract("syllabus_again")}>
           <img src={ITEM_IMAGES.code_3790} alt="" className="w-full h-full object-contain [image-rendering:pixelated]" />
         </Hotspot>

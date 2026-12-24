@@ -326,6 +326,20 @@ button:hover, .clickable-element:hover, [role="button"]:hover {
 /* 강의계획서의 이름 위로 빨간 줄이 조금씩 그어진다 */
 @keyframes strike-name { from { scale: 0 1; } }
 .strike-name { transform-origin: 0 50%; animation: strike-name 3.5s steps(14) 0.8s both; }
+/* 숨바꼭질: 눈을 감은 동안 들리는 말, 거두어지는 다리, 눈앞의 눈동자 */
+@keyframes voice-in-dark { from { opacity: 0; filter: blur(4px); } }
+.voice-in-dark { animation: voice-in-dark 0.25s ease-out both; }
+@keyframes leg-withdraw { 0%, 45% { translate: 0 0; } 60% { translate: 0 -30px; } 70% { translate: 0 -30px; } 100% { translate: 0 -330px; } }
+.leg-withdraw { animation: leg-withdraw 2.4s ease-in both; }
+/* 4막: 테이프가 끝난 검은 화면에 내 모습이 천천히 떠오른다 */
+@keyframes dark-reflection { from { opacity: 0; } }
+.dark-reflection > g { animation: dark-reflection 2.2s ease-out 0.7s both; }
+@keyframes face-pupil { 0%, 70%, 100% { translate: 0 0; } 74%, 82% { translate: -22% 0; } 86%, 94% { translate: 18% 6%; } }
+.face-pupil { animation: face-pupil 3.2s steps(1) infinite; }
+/* 1막: 이름 끝에 빨간 점이 배어 나온다. 문지르면 옆으로 번지며 지워진다. */
+@keyframes red-dot { from { opacity: 0; scale: 0; } }
+.red-dot { animation: red-dot 2.4s ease-out 2s both; transition: opacity 0.7s, scale 0.7s, translate 0.7s; }
+.red-dot-gone { animation: none; opacity: 0; scale: 5 0.6; translate: 14px 0; }
 /* 브라운관이 꺼지듯 한 줄로 접혀 사라진다 */
 @keyframes broadcast-off {
   0% { filter: brightness(1.5); scale: 1 1; opacity: 1; }
@@ -358,7 +372,7 @@ button:hover, .clickable-element:hover, [role="button"]:hover {
 /* 사물함 문틈으로 내다보는 시야 */
 .locker-slats { background: repeating-linear-gradient(to bottom, #050403 0 9%, transparent 9% 16.6%); }
 @media (prefers-reduced-motion: reduce) {
-  .creature-jitter, .voice-fading, .strike-name, .locker-pass { animation: none; }
+  .creature-jitter, .voice-fading, .dark-reflection > g, .strike-name, .locker-pass { animation: none; }
   .locker-pass { left: 50%; translate: -50% 0; }
   .power-out { animation: none; opacity: 0.35; }
   .power-on { animation: none; opacity: 0; }

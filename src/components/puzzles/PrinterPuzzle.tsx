@@ -67,8 +67,8 @@ export default function PrinterPuzzle({ userName, onOpenDoc, onCracked, onTake }
     if (step === "idle") return "지워진 PC통신 대화가 프린터에 남아 있다.";
     if (step === "printing") return "인쇄하는 중...";
     if (step === "restored") return "고쳐 쓴 글자 밑에서 원래 글자가 떠오른다.";
-    if (lastHits === null) return `종이 끝에 작은 글씨가 있다. ‘세 줄은 CLIO가 고쳤음.’ 다른 단서와 어긋나는 줄을 찾자.`;
-    const help = misses >= 4 ? " 한 줄은 말투가, 두 줄은 일기장과 어긋난다." : misses >= 2 ? " CLIO는 누구에게나 존댓말을 쓴다." : "";
+    if (lastHits === null) return `종이 끝에 작은 글씨가 있다. ‘두 줄은 CLIO가 고쳤음.’ 다른 단서와 어긋나는 줄을 찾자.`;
+    const help = misses >= 4 ? " 한 줄은 말투가, 한 줄은 일기장과 어긋난다." : misses >= 2 ? " CLIO는 누구에게나 존댓말을 쓴다." : "";
     return `고른 줄 가운데 ${lastHits}줄만 고쳐 쓴 흔적이 있다.${help}`;
   })();
 

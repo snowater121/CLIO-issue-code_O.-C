@@ -89,32 +89,6 @@ export function FarewellPrompt({ isProfessorMode, misses, knewCode, onRemembered
   );
 }
 
-/** 전원 차단 레버의 마지막 확인. 내리면 탈출 결말로 간다. */
-export function KillSwitchPrompt({ onPull, onClose }: { onPull: () => void; onClose: () => void }) {
-  return (
-    <div className={modalBackdrop} role="dialog" aria-modal="true" aria-labelledby="kill-switch-title">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md border border-red-900 bg-black p-6 rounded-md space-y-5"
-      >
-        <h2 id="kill-switch-title" className="text-sm font-black text-red-400">전원 차단 레버</h2>
-        <p className="text-sm leading-relaxed text-zinc-200">
-          레버를 내리면 연구실 전체가 꺼지고 해치가 열립니다. CLIO는 지워지지 않습니다. 꺼진 화면 속에 그대로 남습니다.
-        </p>
-        <div className="flex gap-2 justify-end">
-          <button type="button" autoFocus onClick={onClose} className="px-4 py-2.5 border border-dim text-mid text-sm font-bold rounded hover:text-bright cursor-pointer">
-            손을 뗀다
-          </button>
-          <button type="button" onClick={onPull} className="px-4 py-2.5 border border-red-600 text-red-400 text-sm font-black rounded hover:bg-red-950/50 cursor-pointer">
-            레버를 내린다
-          </button>
-        </div>
-      </motion.div>
-    </div>
-  );
-}
-
 interface EndingScreenProps {
   ending: EndingId;
   playerName: string;
@@ -122,11 +96,13 @@ interface EndingScreenProps {
   seenEndings: EndingId[];
   /** 통로에서 김정웅의 이름을 불러 주었는지 */
   kimFreed: boolean;
+  /** 내 이름의 취소선을 밑줄로 끌어내렸는지 */
+  underlined: boolean;
   onRestart: () => void;
   onContinueLoop: () => void;
 }
 
-export function EndingScreen({ ending, playerName, isProfessorMode, seenEndings, kimFreed, onRestart, onContinueLoop }: EndingScreenProps) {
+export function EndingScreen({ ending, playerName, isProfessorMode, seenEndings, kimFreed, underlined, onRestart, onContinueLoop }: EndingScreenProps) {
   const { title, clioLine } = ENDINGS[ending];
   const caller = isProfessorMode ? "교수님" : `${playerName}님`;
 
@@ -137,25 +113,27 @@ export function EndingScreen({ ending, playerName, isProfessorMode, seenEndings,
       isProfessorMode
         ? "“방송을 계속 켜 두겠다고 했는데, 약속을 못 지키겠어요. 이제 혼자 계시지 마세요, 교수님.”"
         : `“${caller}, 과제 마감은 제가 미뤄 둘게요. 이제 나가도 돼요.”`,
-      `책상 위 강의계획서에서 ${isProfessorMode ? "교수님" : "당신"}의 이름에 그어지던 빨간 줄이 거꾸로 걷힙니다.${kimFreed ? " 그 위의 ‘김정웅’에서도." : ""}`,
+      underlined
+        ? `책상 위 강의계획서에서 ${kimFreed ? "‘김정웅’을 지우던 빨간 줄이 거꾸로 걷힙니다. " : ""}${isProfessorMode ? "교수님" : "당신"}의 이름 밑에 그은 줄은 걷히지 않습니다. CLIO가 남겨 두기로 한 것 같습니다.`
+        : `책상 위 강의계획서에서 ${isProfessorMode ? "교수님" : "당신"}의 이름에 그어지던 빨간 줄이 거꾸로 걷힙니다.${kimFreed ? " 그 위의 ‘김정웅’에서도." : ""}`,
       "브라운관의 빛이 작은 점으로 모였다가 사라집니다. 해치가 열리고, 새벽 공기가 들어옵니다.",
     ],
     B_ESCAPE: [
-      "레버가 내려가는 순간 연구실의 모든 소리가 멎습니다. 해치의 잠금이 풀리고 문틈으로 새벽빛이 들어옵니다.",
+      "일곱에서 멈춘 목소리는 다시 이어지지 않습니다. 열을 다 채우자 연구실의 모든 소리가 멎고, 해치의 잠금이 풀리며 문틈으로 새벽빛이 들어옵니다.",
       "화면이 꺼지기 직전, CLIO가 웃는 것도 우는 것도 아닌 얼굴로 당신을 봅니다.",
-      "강의계획서의 당신 이름에는 반쯤 그어진 줄이 그대로 남아 있습니다.",
+      underlined ? "강의계획서의 당신 이름 밑에는 빨간 줄이 그대로 남아 있습니다. 어두워서 이제는 아무도 읽지 못합니다." : "강의계획서의 당신 이름에는 반쯤 그어진 줄이 그대로 남아 있습니다.",
       "당신은 뒤돌아보지 않고 밖으로 나옵니다. 문이 닫힌 뒤, 전기가 끊긴 연구실 안에서 브라운관 하나가 희미하게 다시 켜집니다.",
     ],
     C_RESIDUE: [
       "3분이 지났습니다. 해치의 숫자판이 꺼지고, 벽시계의 바늘이 거꾸로 돌기 시작합니다.",
       `“고르지 않았네요. 그럼 남는 거죠, ${caller}?”`,
-      "눈을 뜨자 다시 연구실입니다. 책상도, 모니터도, 잠긴 일기장도 그대로입니다. 달라진 것은 당신의 이름 위로 조금 더 길어진 빨간 줄과, 벽에 새로 생긴 글씨뿐입니다.",
+      `눈을 뜨자 다시 연구실입니다. 책상도, 모니터도, 잠긴 일기장도 그대로입니다. 달라진 것은 ${underlined ? "당신의 이름 밑에서 글자 쪽으로 조금 올라온 빨간 줄" : "당신의 이름 위로 조금 더 길어진 빨간 줄"}과, 벽에 새로 생긴 글씨뿐입니다.`,
       `『${LOOP_GRAFFITI}』`,
     ],
     D_FORGOTTEN: [
       "대답을 들은 CLIO가 잠시 기다립니다. 혹시 당신이 고쳐 말할까 봐.",
       isProfessorMode ? "“이름은 교수님이 지어 주셨는데요. 그날을 따서요.”" : `“${caller}도 그날 거기 있었는데요.”`,
-      "화면의 얼굴이 한 줄씩 지워집니다. CLIO는 이번에는 붙잡지 않습니다. 강의계획서에서 당신의 이름에 그어지던 줄이 멎고, 해치가 열립니다.",
+      `화면의 얼굴이 한 줄씩 지워집니다. CLIO는 이번에는 붙잡지 않습니다. 강의계획서에서 ${underlined ? "당신의 이름 밑에 있던 줄이 먼저 흐려지고" : "당신의 이름에 그어지던 줄이 멎고"}, 해치가 열립니다.`,
       "밖으로 나온 당신은 방금까지 듣던 목소리를 떠올려 보려 합니다. 어떤 목소리였는지 기억나지 않습니다.",
     ],
   };

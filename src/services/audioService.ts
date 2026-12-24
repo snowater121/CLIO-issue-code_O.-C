@@ -357,6 +357,39 @@ class AudioService {
     this.tone("triangle", 36, 10, 0.6, 0.55);
   }
 
+  /** 어둠 속에서 CLIO가 한마디 하는 소리. pan은 -1(왼쪽)~1(오른쪽), near는 0~1 */
+  public playVoice(pan: number, near: number) {
+    const ctx = this.isMuted ? null : this.initContext();
+    if (!ctx) return;
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = pan;
+    panner.connect(ctx.destination);
+    [0, 0.09, 0.17].forEach((delay, i) => {
+      const time = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(520 + (i % 2) * 90 + Math.random() * 60, time);
+      osc.frequency.exponentialRampToValueAtTime(430, time + 0.08);
+      gain.gain.setValueAtTime(0.05 + near * 0.16, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.08);
+      osc.connect(gain);
+      gain.connect(panner);
+      osc.start(time);
+      osc.stop(time + 0.09);
+    });
+  }
+
+  /** 뻑뻑한 쇠가 한 칸 넘어가는 소리 */
+  public playRatchet() {
+    this.tone("square", 150, 60, 0.07, 0.05);
+  }
+
+  /** 펜촉이 종이를 긁는 소리 */
+  public playScratch() {
+    this.tone("sawtooth", 2100 + Math.random() * 700, 1300, 0.018, 0.06);
+  }
+
   /** 접촉이 나쁜 전원이 붙는 소리 */
   public playPowerFlicker() {
     for (const delay of [0, 0.12, 0.2, 0.42]) this.tone("sawtooth", 60, 58, 0.09, delay === 0.42 ? 0.7 : 0.06, delay);

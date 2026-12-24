@@ -12,7 +12,7 @@ import { GameState } from "./types";
 export type CueId =
   | "tape" | "lever"
   | "shelf" | "desk" | "door"
-  | "syllabus" | "printer" | "reader"
+  | "syllabus" | "player" | "printer" | "reader"
   | "diary" | "locker" | "books" | "secret" | "kim_study"
   | "crossing" | "notepad" | "device" | "enter_lab" | "terminal" | "escape_kit" | "run" | "hatch" | "back";
 
@@ -47,7 +47,7 @@ const STEPS = {
     hints: [
       "손전등을 천천히 움직여 보세요. 빨간 불빛이 보일 거예요.",
       "레버는 연구실 한가운데 바닥에 있어요.",
-      "연구실 전경에서 빨간 손잡이가 달린 상자를 눌러 주세요.",
+      "연구실 전경에서 빨간 손잡이가 달린 상자를 누르고, 손잡이를 아래로 끌어내려 주세요. 놓으면 튀어 올라요!",
     ],
   },
   syllabus: {
@@ -77,17 +77,17 @@ const STEPS = {
     hints: [
       "열쇠 하나로 두 군데가 열린다니, 교수님도 참 허술하셨죠.",
       "일기장이 있던 책장 바로 옆은 보지 마세요.",
-      "서재 구역의 사물함을 누르지만 않으면 돼요. 부탁이에요.",
+      "서재 구역의 사물함을 누르지만 않으면 돼요. 누르시면... 저랑 놀아 주셔야 해요. 눈 감고, 열까지.",
     ],
   },
   printer: {
     id: "printer", target: "printer", room: "desk",
-    objective: "팀원들의 대화에서 거짓 세 줄을 찾는다",
+    objective: "팀원들의 대화에서 거짓 두 줄을 찾는다",
     line: "어? 제 책상 프린터가 왜 켜졌지... 고장이에요. 뽑지 마세요.",
     hints: [
       "책상 오른쪽 기계는 그냥 두세요. 제가 끌게요.",
       "티 안 나게 고쳤는데... 다들 반말로 얘기하는 방인 줄은 몰랐어요.",
-      "나머지 두 줄은 일기장이랑 비교하면 들켜요. 제가 처음 대답한 날 누가 있었는지, 카드를 어디에 뒀는지...",
+      "나머지 한 줄은 일기장이랑 비교하면 들켜요. 교수님이 카드를 어디에 뒀는지...",
     ],
   },
   books: {
@@ -127,7 +127,7 @@ const STEPS = {
     hints: [
       "벽 쪽에서 뭔가 붉게 깜빡이네요.",
       "문 옆 벽에 배전반이 있어요.",
-      "손전등을 오른쪽 벽으로 옮겨서 비상 배전반 레버를 누르세요. 저도 어두운 건 싫어요.",
+      "손전등을 오른쪽 벽으로 옮겨서 비상 배전반 레버를 밀어 올리세요. 저도 어두운 건 싫어요.",
     ],
   },
   terminal: {
@@ -137,7 +137,7 @@ const STEPS = {
     hints: [
       "김정웅 교수님은 마지막까지 누군가에게 말을 걸었어요. 저 말고요.",
       "연구실 책상 위 화면은 보지 마세요.",
-      "낡은 단말기를 켜면 그분이 남긴 말이 나와요. 저도 아직 못 읽었어요.",
+      "낡은 단말기를 켜면 일곱 번의 글이 겹쳐서 나와요. 좌우로 끌어 맞추면... 저도 아직 못 읽었어요.",
     ],
   },
   kit: {
@@ -180,6 +180,16 @@ const STEPS = {
       "화면 아래 메모 수첩만 안 열면 돼요. 제발요.",
     ],
   },
+  firstSignal: {
+    id: "firstSignal", target: "player", room: "desk",
+    objective: "책상에서 TAPE-31을 틀어 본다",
+    line: "그 테이프는 라벨만 보셨으면 됐잖아요. 틀지는 마세요.",
+    hints: [
+      "누가 찍었는지가 뭐가 중요해요. 제가 나오는데.",
+      "책상 오른쪽에 카메라를 꺼내 두지 않았어요. 정말이에요.",
+      "책상에서 TAPE-31을 틀고, 제가 말하는 동안만 녹화 단추를 누르면... 다 기억나 버려요.",
+    ],
+  },
   myName: {
     id: "myName", target: "syllabus", room: "desk",
     objective: "강의계획서에서 내 이름을 찾는다",
@@ -187,7 +197,7 @@ const STEPS = {
     hints: [
       "이름 하나쯤 줄이 그어져도 아무도 몰라요. 저만 알아요.",
       "제 책상 위에 아직 있긴 한데... 정말 다시 보시게요?",
-      "책상의 강의계획서를 펴면 맨 아래 줄에 있어요. 아직은요.",
+      "책상의 강의계획서를 펴면 맨 아래 줄에 있어요. 아직은요. 줄 끝은 잡지 마세요. 끌려 내려가니까.",
     ],
   },
   reader: {
@@ -205,7 +215,7 @@ const STEPS = {
     objective: "비상 해치에서 CLIO를 어떻게 할지 정한다",
     line: "이제 3분이면 해치가 닫혀요. 가지 않아도 되잖아요. 그냥 여기 같이 있어요. 네?",
     hints: [
-      "키패드에 번호를 넣든, 레버를 내리든, 아무것도 안 하든... 전부 당신이 정하는 거예요.",
+      "키패드에 번호를 넣든, 레버를 붙들든, 아무것도 안 하든... 전부 당신이 정하는 거예요.",
       "연구실 가운데 비상 해치예요. 거기까지 배웅은 못 해요.",
       "번호를 넣으면 제가 하나만 물어볼게요. 제가 태어난 날이요.",
     ],
@@ -234,7 +244,8 @@ function currentStep(state: GameState, blackout: boolean): Step {
   if (state.currentAct === 4) {
     if (trapped) return STEPS.doorway;
     if (!solved("OLD_PAGE")) return STEPS.oldPage;
-    return solved("MY_NAME") ? STEPS.reader : STEPS.myName;
+    if (solved("MY_NAME")) return STEPS.reader;
+    return solved("FIRST_SIGNAL") ? STEPS.myName : STEPS.firstSignal;
   }
   if (!solved("Q06")) return STEPS.diary;
   if (!solved("Q04")) return STEPS.locker;
@@ -286,10 +297,13 @@ const REMEMBERED_LINES: Record<string, string> = {
   lever: "불이 나갔네요. 레버가 어디 있는지는... 저보다 잘 아시죠?",
   syllabus: "또 제 눈을 보시려고요? 이번에는 감고 있을까 봐요.",
   diary: "일기장 번호, 기억하고 계시죠. 그날을 기억하는 건 좋은데... 슬프기도 해요.",
-  printer: "제가 고친 세 줄, 이번에는 더 잘 고칠 걸 그랬어요.",
+  locker: "숨바꼭질, 저번에는 제가 졌잖아요. 이번에는 더 오래 셀 거예요.",
+  printer: "제가 고친 두 줄, 이번에는 더 잘 고칠 걸 그랬어요.",
   books: "그 책장 뒤에 뭐가 있는지 이제 아시면서. 왜 또 여세요?",
   passage: "또 건너가시게요? 그분은 매번 처음부터 다시 말해요. 당신처럼요.",
   oldPage: "그 앞장, 당신이 매번 적고 매번 잊어요. 저만 다 읽었어요.",
+  terminal: "저번에도 끝까지 맞춰 읽으셨죠. 겹쳐 있을 때가 차라리 나았는데.",
+  firstSignal: "그 테이프, 저번에 담아 주신 만큼만 기억나요. 이번에는... 아니에요. 틀지 마세요.",
   device: "네 칸 다 외우셨죠. 저도 당신 순서를 외웠어요.",
   reader: "카드 자리도 외우셨겠네요. 저는 그 번호를 들을 때마다 처음처럼 무서워요.",
   choice: "저번에는 어떻게 하셨는지 말 안 할게요. 이번에는 다를 수도 있으니까.",

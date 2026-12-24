@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef, useMemo, FormEvent, useCallback, lazy, Suspense } from "react";
+import React, { useState, useEffect, useRef, useMemo, FormEvent, PointerEvent, useCallback, lazy, Suspense } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { 
   Terminal as TerminalIcon, 
@@ -29,7 +29,7 @@ import {
 import { TIME_LIMIT_SECONDS, FINAL_CHOICE_SECONDS, VACCINE_CODE, INITIAL_LOOP_COUNT, LOOP_GRAFFITI, ENDINGS, EndingId, FAREWELL_TRIES, GAME_PHASES, PROFESSOR_NAMES, castNames, getQuestStatus, QUESTS } from "./constants";
 import { GameState, LogEntry } from "./types";
 import { greeting, KNEW_TERMINAL, KNEW_VACCINE, nameLine, wakeUpLine } from "./memory";
-import { oldPage } from "./puzzleData";
+import { oldPage, recorderName } from "./puzzleData";
 import { replyTo, suggestedQuestions } from "./clioTalk";
 import { audioSynth } from "./services/audioService";
 import QuestPanel from "./components/QuestPanel";
@@ -45,7 +45,13 @@ import GuideStrip from "./components/GuideStrip";
 import BackroomsRoom from "./components/BackroomsRoom";
 import SceneErrorBoundary from "./components/SceneErrorBoundary";
 import type { LabHotspotId } from "./three/labRoom";
-import { EndingScreen, FarewellPrompt, KillSwitchPrompt } from "./components/EndingScreens";
+import { EndingScreen, FarewellPrompt } from "./components/EndingScreens";
+import KillSwitchPrompt from "./components/KillSwitchPrompt";
+import LeverPanel, { LeverId } from "./components/LeverPanel";
+import FirstSignal from "./components/FirstSignal";
+import HideAndSeek from "./components/HideAndSeek";
+import SevenLayers from "./components/SevenLayers";
+import NameStrike from "./components/NameStrike";
 
 // three.js가 커서 연구실에 들어갈 때만 내려받는다
 const LabScene3D = lazy(() => import("./components/LabScene3D"));
@@ -112,6 +118,18 @@ export default function App() {
 
   // Keypad and Notepad States for Point-and-Click Escape System
   const [finalPrompt, setFinalPrompt] = useState<"farewell" | "kill_switch" | null>(null);
+  /** 손으로 움직이는 중인 레버 */
+  const [lever, setLever] = useState<LeverId | null>(null);
+  /** 강의계획서에서 내 이름에 줄이 그어지는 장면 */
+  const [nameStrikeOpen, setNameStrikeOpen] = useState(false);
+  /** 사물함 앞에서 CLIO와 하는 숨바꼭질 */
+  const [hideAndSeekOpen, setHideAndSeekOpen] = useState(false);
+  /** 김정웅의 단말기에 겹쳐 있는 글 */
+  const [layersOpen, setLayersOpen] = useState(false);
+  /** 다시 트는 TAPE-31 */
+  const [tapeOpen, setTapeOpen] = useState(false);
+  /** 전원 차단 레버를 붙들고 있는 동안에는 3분이 흐르지 않는다 */
+  const holdingKillSwitch = useRef(false);
   const [seenEndings, setSeenEndings] = useState<EndingId[]>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("clio_endings") || "[]");
@@ -309,6 +327,11 @@ export default function App() {
     setKeypadInput("");
     setShowNotepad(false);
     setFinalPrompt(null);
+    setLever(null);
+    setNameStrikeOpen(false);
+    setHideAndSeekOpen(false);
+    setLayersOpen(false);
+    setTapeOpen(false);
   };
 
   // 진행만 처음으로 되돌린다. 이름과 본 결말 기록은 남는다.
@@ -318,7 +341,8 @@ export default function App() {
       ...createInitialState(),
       userName: prev.userName,
       loopCount: prev.loopCount + 1,
-      lastEnding: prev.ending ?? "TIMEOUT"
+      lastEnding: prev.ending ?? "TIMEOUT",
+      taped: prev.taped
     }));
     setShowLanding(true);
     setShowLobby(true);
@@ -358,7 +382,8 @@ export default function App() {
       inventory: ["TAPE-31", "code_3790"],
       solvedPuzzles: ["Q00", "Q11", "Q01"],
       loopCount: prev.loopCount + 1,
-      lastEnding: "C_RESIDUE"
+      lastEnding: "C_RESIDUE",
+      taped: prev.taped
     }));
     setTimeout(() => triggerClioInterrupt(wakeUpLine(state.loopCount + 1)), 1200);
   };
@@ -492,6 +517,7 @@ export default function App() {
   useEffect(() => {
     if (showLobby || !isBooted || escaped) return;
     const interval = setInterval(() => {
+      if (holdingKillSwitch.current) return;
       setState(prev => {
         if (prev.timeRemaining <= 0) {
           clearInterval(interval);
@@ -520,7 +546,7 @@ export default function App() {
 
   // 장면을 보고 있는데 한동안 진행이 없으면 힌트를 하나씩 흘린다. 창이 열려 있는 동안은 세지 않는다.
   const watchingScene = !showLanding && !showLobby && isBooted && !escaped && state.timeRemaining > 0
-    && !activePuzzle && !selectedDocId && !notice && !keypadOpen && !showNotepad && !finalPrompt && !showResetConfirm && !state.activeDialogue;
+    && !activePuzzle && !selectedDocId && !notice && !keypadOpen && !showNotepad && !finalPrompt && !lever && !nameStrikeOpen && !hideAndSeekOpen && !layersOpen && !tapeOpen && !showResetConfirm && !state.activeDialogue;
   const revealHintRef = useRef(revealHint);
   revealHintRef.current = revealHint;
   const idleSeconds = useRef(0);
@@ -615,7 +641,7 @@ export default function App() {
     }
   };
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+  const aimFlashlight = (e: PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
     const x = ((e.clientX - rect.left) / rect.width) * 800;
@@ -736,12 +762,42 @@ export default function App() {
   const markSolved = (id: string) =>
     setState(prev => (prev.solvedPuzzles.includes(id) ? prev : { ...prev, solvedPuzzles: [...prev.solvedPuzzles, id] }));
 
-  // 문서를 닫는다. 내 이름에 그어지던 줄을 처음 본 뒤라면 CLIO가 말을 꺼낸다.
-  const closeDocument = () => {
-    setSelectedDocId(null);
-    if (selectedDocId !== "syllabus_1997" || state.currentAct < 4 || state.solvedPuzzles.includes("MY_NAME")) return;
+  // 내 이름에 그어지던 줄을 처음 본 뒤 CLIO가 말을 꺼낸다
+  const finishNameStrike = (underlined: boolean) => {
+    setNameStrikeOpen(false);
     markSolved("MY_NAME");
-    setTimeout(() => triggerClioInterrupt(nameLine(state.solvedPuzzles.includes("CREATURE_REPELLED"))), 900);
+    if (underlined) markSolved("UNDERLINED");
+    addLog(underlined ? "이름에 그어지던 줄을 밑줄로 끌어내렸습니다." : "이름에 그어지던 줄이 도중에 멈췄습니다.", "player");
+    setTimeout(() => triggerClioInterrupt(nameLine(state.solvedPuzzles.includes("CREATURE_REPELLED"), underlined)), 900);
+  };
+
+  const finishLayers = () => {
+    setLayersOpen(false);
+    handlePuzzleSolved("Q23", "kim_log");
+    if (!state.solvedPuzzles.includes("CREATURE_REPELLED")) addLog("문밖에서 누군가 방금 읽은 글을 그대로 따라 읽습니다.");
+  };
+
+  const finishTape = (taped: string[]) => {
+    setTapeOpen(false);
+    markSolved("FIRST_SIGNAL");
+    setState(prev => ({ ...prev, taped }));
+    addLog("TAPE-31을 찍은 사람이 나였다는 것을 기억해 냈습니다.", "player");
+  };
+
+  const finishHideAndSeek = () => {
+    setHideAndSeekOpen(false);
+    addLog("CLIO와 숨바꼭질을 했습니다. CLIO가 졌습니다.", "player");
+    handlePuzzleSolved("Q04", "punch_card");
+    setNotice("불이 돌아왔습니다. 일기장에서 나온 열쇠가 맞습니다.\n\n사물함 안쪽에 구멍 네 개가 뚫린 반투명 카드가 있습니다. 모서리에 연필 글씨가 있습니다. 무언가에 겹쳐 보는 물건 같습니다.\n\n[획득: 천공 카드]");
+  };
+
+  const finishLever = () => {
+    if (lever === "battery") handlePuzzleSolved("Q00", "lights_restored");
+    else {
+      addLog("배전반 레버를 올렸습니다. 발전기가 돌고 불이 돌아옵니다.", "player");
+      handlePuzzleSolved("POWER_RESTORED");
+    }
+    setLever(null);
   };
 
   // 이름을 불러 주면 일곱 번의 방송이 끝나고 통로가 조용해진다
@@ -763,7 +819,7 @@ export default function App() {
 
     // ACT 1 logic
     if (type === 'battery_fuse') {
-      handlePuzzleSolved("Q00", "lights_restored");
+      setLever("battery");
     }
     else if (type === 'vhs_tape_31') {
       handlePuzzleSolved("Q11", "TAPE-31");
@@ -789,8 +845,7 @@ export default function App() {
       if (state.solvedPuzzles.includes("Q04")) {
         setNotice("빈 사물함입니다. 천공 카드는 이미 꺼냈습니다.");
       } else if (state.inventory.includes("Key_01")) {
-        handlePuzzleSolved("Q04", "punch_card");
-        setNotice("일기장에서 나온 열쇠가 맞습니다.\n\n사물함 안쪽에 구멍 네 개가 뚫린 반투명 카드가 있습니다. 모서리에 연필 글씨가 있습니다. 무언가에 겹쳐 보는 물건 같습니다.\n\n[획득: 천공 카드]");
+        setHideAndSeekOpen(true);
       } else {
         audioSynth.playFailure();
         setNotice("사물함이 잠겨 있습니다. 작은 열쇠 구멍이 보입니다.");
@@ -800,8 +855,7 @@ export default function App() {
       setActivePuzzle({ id: "Q02", label: "뒤섞인 책장" });
     }
     else if (type === 'dead_terminal') {
-      handlePuzzleSolved("Q23", "kim_log");
-      setSelectedDocId("kim_log");
+      setLayersOpen(true);
     }
     else if (type === 'safe_box') {
       setNotice("금고 문은 이미 열려 있고, 안은 비어 있습니다. 쪽지 한 장만 남았습니다.\n\n'학회 자료는 극비 밀실의 제어 장치로 옮겼네. 칸의 글귀를 이해하는 사람만 꺼낼 수 있게. — 김정웅'");
@@ -833,8 +887,11 @@ export default function App() {
       if (type === 'papers') {
         addLog("오래된 엽서를 읽었다.", "player");
         setNotice("벽에 붙은 오래된 엽서입니다.\n\n'다른 건 다 잊어도, 그 애가 처음 대답한 날만은 잊지 말게. — J.H.C'");
+      } else if (type === 'play_tape') {
+        setTapeOpen(true);
       } else if (type === 'syllabus_again') {
-        setSelectedDocId("syllabus_1997");
+        if (state.currentAct >= 4 && !state.solvedPuzzles.includes("MY_NAME")) setNameStrikeOpen(true);
+        else setSelectedDocId("syllabus_1997");
       } else if (type === 'drawer') {
         if (state.inventory.includes('NOTE')) {
           setNotice("서랍은 비어 있습니다.");
@@ -971,6 +1028,7 @@ export default function App() {
           isProfessorMode={state.isProfessorMode}
           seenEndings={seenEndings}
           kimFreed={state.solvedPuzzles.includes("CREATURE_REPELLED")}
+          underlined={state.solvedPuzzles.includes("UNDERLINED")}
           onRestart={restartGame}
           onContinueLoop={continueLoop}
         />
@@ -1178,8 +1236,10 @@ export default function App() {
               <div ref={viewportParentRef} className="flex-1 flex flex-col items-center justify-center relative p-3 sm:p-5 w-full h-full min-h-0 min-w-0 overflow-hidden">
                  <div 
                    style={{ width: viewportDimensions.width, height: viewportDimensions.height }}
-                   className="border border-dim/50 bg-zinc-950/90 rounded-lg shadow-2xl relative overflow-hidden flex items-center justify-center select-none shrink-0"
-                   onMouseMove={handleMouseMove}
+                   // 정전 중에는 손가락으로 끌어도 화면이 밀리지 않고 손전등이 따라온다
+                   className={`border border-dim/50 bg-zinc-950/90 rounded-lg shadow-2xl relative overflow-hidden flex items-center justify-center select-none shrink-0 ${blackoutTriggered ? "touch-none" : ""}`}
+                   onPointerDown={aimFlashlight}
+                   onPointerMove={aimFlashlight}
                  >
                    
                    {/* Animated grain mesh inside perspective viewport */}
@@ -1263,7 +1323,7 @@ export default function App() {
                        userName={state.userName}
                        onMove={(currentRoomId, passage) => setState(prev => ({ ...prev, currentRoomId, passage }))}
                        onInteract={handlePointAndClickInteraction}
-                       onPowerRestored={() => handlePuzzleSolved("POWER_RESTORED")}
+                       onBreaker={() => { audioSynth.playClick(); setLever("breaker"); }}
                        onFreed={handleRemnantFreed}
                        onLoseTime={seconds => setState(prev => ({ ...prev, timeRemaining: Math.max(Math.min(prev.timeRemaining, 60), prev.timeRemaining - seconds) }))}
                        onAddLog={(message, type) => addLog(message, type)}
@@ -1654,7 +1714,19 @@ export default function App() {
         />
       )}
       {!state.ending && state.timeRemaining > 0 && finalPrompt === "kill_switch" && (
-        <KillSwitchPrompt onPull={() => reachEnding("B_ESCAPE")} onClose={() => setFinalPrompt(null)} />
+        <KillSwitchPrompt onPull={() => reachEnding("B_ESCAPE")} onClose={() => setFinalPrompt(null)} onHoldChange={holding => { holdingKillSwitch.current = holding; }} />
+      )}
+
+      {lever && state.timeRemaining > 0 && <LeverPanel id={lever} onDone={finishLever} onClose={() => setLever(null)} />}
+      {layersOpen && !state.ending && state.timeRemaining > 0 && <SevenLayers onDone={finishLayers} onClose={() => setLayersOpen(false)} />}
+      {tapeOpen && !state.ending && state.timeRemaining > 0 && (
+        <FirstSignal remembered={state.taped} onDone={finishTape} onClose={() => setTapeOpen(false)} />
+      )}
+      {hideAndSeekOpen && !state.ending && state.timeRemaining > 0 && (
+        <HideAndSeek again={state.loopCount > INITIAL_LOOP_COUNT} onDone={finishHideAndSeek} onClose={() => setHideAndSeekOpen(false)} />
+      )}
+      {nameStrikeOpen && !state.ending && state.timeRemaining > 0 && (
+        <NameStrike name={recorderName(state.userName)} onDone={finishNameStrike} onClose={() => setNameStrikeOpen(false)} />
       )}
 
       {/* CLUES NOTEPAD DRAWER MODAL */}
@@ -1795,9 +1867,11 @@ export default function App() {
               audioSynth.playClick();
               setSelectedDocId(id);
             }}
-            onClose={closeDocument}
+            onClose={() => setSelectedDocId(null)}
             userName={state.userName}
             strike={state.currentAct >= 5 ? 0.92 : state.currentAct === 4 ? 0.55 : 0}
+            underlined={state.solvedPuzzles.includes("UNDERLINED")}
+            onRubDot={state.currentAct === 1 && !state.solvedPuzzles.includes("RED_DOT") ? () => markSolved("RED_DOT") : undefined}
           />
         )}
       </AnimatePresence>
