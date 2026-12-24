@@ -74,6 +74,8 @@ export interface GameState {
   activeInterrupt: ClioInterrupt | null;
   firedInterrupts: string[];
   passage: Passage;
+  /** CLIO에게 주제별로 몇 번 말을 걸었는지. 같은 대답을 되풀이하지 않게 한다. */
+  talked?: Record<string, number>;
   /** CLIO의 마지막 질문에 잘못 답한 횟수 */
   farewellMisses?: number;
 }

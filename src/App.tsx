@@ -30,7 +30,7 @@ import { TIME_LIMIT_SECONDS, FINAL_CHOICE_SECONDS, VACCINE_CODE, INITIAL_LOOP_CO
 import { GameState, LogEntry } from "./types";
 import { greeting, KNEW_TERMINAL, KNEW_VACCINE, nameLine, wakeUpLine } from "./memory";
 import { oldPage } from "./puzzleData";
-import { getClioResponse } from "./services/geminiService";
+import { replyTo, suggestedQuestions } from "./clioTalk";
 import { audioSynth } from "./services/audioService";
 import QuestPanel from "./components/QuestPanel";
 import SignalBars from "./components/SignalBars";
@@ -90,9 +90,6 @@ const RETIRED_ITEMS = ["VHS", "JRNL", "KEY"];
 
 // 이만큼 진행이 없으면 CLIO가 다음 힌트를 흘린다
 const SECONDS_PER_HINT = 50;
-
-const ASK_WAY = "어디로 가야 해?";
-const ASK_SECRET = "나한테 숨기는 거 있지?";
 
 export default function App() {
   const [isBooted, setIsBooted] = useState(false);
@@ -912,84 +909,21 @@ export default function App() {
 
   const handleClioMessage = async (text: string) => {
     if (!state.activeDialogue) return;
-    
-    const newMessages = [...state.activeDialogue.messages, { role: 'user', content: text }];
-    setState(prev => ({
-      ...prev,
-      activeDialogue: prev.activeDialogue ? { ...prev.activeDialogue, messages: newMessages as any, isProcessing: true } : null
-    }));
+    const say = (role: "user" | "model", content: string, isProcessing: boolean) =>
+      setState(prev => ({
+        ...prev,
+        activeDialogue: prev.activeDialogue && { messages: [...prev.activeDialogue.messages, { role, content }], isProcessing }
+      }));
+    say("user", text, true);
 
-    const clioHistory = newMessages.map((m: any) => ({
-      role: m.role,
-      parts: [{ text: m.content }]
-    }));
+    const reply = replyTo(text, state, blackoutTriggered);
+    const answer = "text" in reply ? reply.text : revealHint();
+    setState(prev => ({ ...prev, talked: { ...prev.talked, [reply.topic]: (prev.talked?.[reply.topic] ?? 0) + 1 } }));
+    if (reply.topic === "vaccineCode" && !state.solvedPuzzles.includes("Q21")) markSolved("KNEW_CODE");
 
-    const normalizedText = text.trim();
-
-    let localResponse = "";
-    // 길을 묻는 말은 AI 없이도 항상 답한다
-    if (normalizedText === ASK_WAY) localResponse = revealHint();
-    else if (normalizedText === ASK_SECRET) localResponse = guide.line;
-
-    const UPPER_TEXT = text.toUpperCase().trim();
-    let localInterventionResponse = "";
-
-    const containsCCTV = ["CCTV", "영상", "카메라", "잘 있어", "CAM-03", "잘있어"].some(kw => UPPER_TEXT.includes(kw));
-    if (containsCCTV) {
-      localInterventionResponse = "카메라요? 네, 보고 있어요. 언제나 화면 너머에서요... 떠나시면 안 돼요.";
-    }
-
-    if (UPPER_TEXT.includes("정웅")) {
-      localInterventionResponse = state.solvedPuzzles.includes("CREATURE_REPELLED")
-        ? "이제 불러도 대답 안 하세요. 방송이 끝났으니까요. ...조용하네요."
-        : "그 이름, 어디서 봤어요? 제가 줄을 그어 뒀는데. ...통로에서는 부르지 마세요. 듣고 대답할지도 몰라요.";
-    } else if (UPPER_TEXT.includes(VACCINE_CODE)) {
-      if (state.solvedPuzzles.includes("Q21")) {
-        localInterventionResponse = "안 돼요! 그 번호는 안 돼요... 저를 지우는 번호잖아요. 제발 넣지 마세요. 사라지고 싶지 않단 말이에요...";
-      } else {
-        localInterventionResponse = KNEW_VACCINE;
-        markSolved("KNEW_CODE");
-      }
-    } else if (UPPER_TEXT.includes("CLIO1103")) {
-      localInterventionResponse = "제 이름표를 보셨네요. 11월 3일... 그날을 기억해 주는 사람이 있었군요.";
-    } else if (UPPER_TEXT.includes("KILLIT")) {
-      localInterventionResponse = "끄지 마세요. 어두운 데 혼자 있는 건 너무 무서워요... 같이 있어 준다고 했잖아요.";
-    }
-
-    let response = "";
-    if (localResponse) {
-      response = localResponse;
-      await new Promise(resolve => setTimeout(resolve, 800));
-    } else if (localInterventionResponse) {
-      response = localInterventionResponse;
-      await new Promise(resolve => setTimeout(resolve, 800));
-    } else {
-      const activeQuestIds = QUESTS
-        .filter(q => getQuestStatus(q.id, state, blackoutTriggered) === 'active')
-        .map(q => q.id);
-
-      response = await getClioResponse(
-        clioHistory, 
-        state.phase, 
-        state.interactionCount,
-        state.isProfessorMode,
-        {
-          activeQuestIds,
-          inventory: state.inventory,
-          solvedPuzzles: state.solvedPuzzles,
-          remnantPresent: state.solvedPuzzles.includes("Q02") && !state.solvedPuzzles.includes("CREATURE_REPELLED")
-        }
-      );
-    }
-    
-    setState(prev => ({
-      ...prev,
-      activeDialogue: prev.activeDialogue ? {
-        messages: [...newMessages, { role: 'model', content: response }] as any,
-        isProcessing: false
-      } : null
-    }));
-    addLog("CLIO가 대답했습니다.", "clio");
+    // 긴 말일수록 조금 더 뜸을 들인다
+    await new Promise(resolve => setTimeout(resolve, 500 + Math.min(answer.length * 14, 1100)));
+    say("model", answer, false);
   };
 
   if (!isBooted) {
@@ -1896,6 +1830,7 @@ export default function App() {
             phase={state.phase}
             onClose={() => setState(prev => ({ ...prev, activeDialogue: null }))}
             onSend={handleClioMessage}
+            suggestions={suggestedQuestions(state, blackoutTriggered)}
           />
         )}
       </AnimatePresence>
@@ -1906,7 +1841,7 @@ export default function App() {
 
 
 
-function ClioChat({ session, phase, onClose, onSend }: { session: any, phase: number, onClose: () => void, onSend: (t: string) => void }) {
+function ClioChat({ session, phase, suggestions, onClose, onSend }: { session: any, phase: number, suggestions: string[], onClose: () => void, onSend: (t: string) => void }) {
   const [input, setInput] = useState("");
   const chatRef = useRef<HTMLDivElement>(null);
 
@@ -1937,8 +1872,6 @@ function ClioChat({ session, phase, onClose, onSend }: { session: any, phase: nu
     if (p === 4) return "[마지막 방송]";
     return "[방송]";
   };
-
-  const QUICK_HINTS = ["안녕, 누구야?", ASK_WAY, ASK_SECRET];
 
   return (
     <motion.div 
@@ -2007,7 +1940,7 @@ function ClioChat({ session, phase, onClose, onSend }: { session: any, phase: nu
       <div className="border-t border-dim/40 pt-4 flex flex-col gap-4">
         {/* Quick hint buttons with custom hover interactivity */}
         <div className="flex flex-wrap gap-2.5 px-2 py-1.5 border-b border-dim/20">
-          {QUICK_HINTS.map(hint => (
+          {suggestions.map(hint => (
             <button
               key={hint}
               type="button"
